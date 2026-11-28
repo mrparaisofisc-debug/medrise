@@ -137,6 +137,14 @@ table.t td{padding:10px;border-bottom:1px solid #EAF2F1;vertical-align:top}
 .qnav button.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
 .qnav button.rok{background:#E1F1EF;border-color:#A9D8D3;color:#0F766E}.qnav button.rbad{background:#FDECEC;border-color:#F3B4B4;color:#B42318}
 .resmap{margin-bottom:14px}
+@media(max-width:760px){.hide-m{display:none}
+.qfoot{flex-direction:column;align-items:stretch!important;gap:10px!important}
+.qfoot-a,.qfoot-n{display:flex!important;flex-wrap:nowrap!important;gap:8px!important;width:100%}
+.qfoot .btn,.simfoot .btn{min-height:48px;padding:10px 12px;font-size:15px;white-space:nowrap}
+.qfoot-a [data-act=answer]{flex:1 1 auto}.qfoot-a [data-act=guess]{flex:0 0 auto}.qfoot-a [data-act=save-q]{flex:0 0 52px;font-size:20px}
+.qfoot-a:not(:has([data-act=answer])) [data-act=save-q]{flex:1 1 auto;font-size:15px}
+.qfoot-n .btn{flex:1 1 0}
+.simfoot{display:grid!important;grid-template-columns:1fr 1fr 1fr;gap:8px}}
 @media(max-width:760px){.qnav{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:6px;gap:6px}.qnav button{flex:0 0 40px;height:40px}.simmap{order:-1;flex-basis:100%!important;min-width:0;max-width:100%;padding:10px 12px!important}.simmap>b{font-size:13px}.simmap .qnav{margin-top:6px!important}}
 .timer{font-family:Sora;font-weight:800;font-size:22px}
 /* dossie */
@@ -1145,9 +1153,9 @@ function qCard(q,mode){ // mode: 'bank' | 'sim'
     return '<button class="'+cl+'" data-act="'+(mode==="sim"?"sim-pick":"pick")+'" data-i="'+i+'"><span class="lt">'+L[i]+'</span><span>'+altBody(q,i)+'</span>'+(!show?cutX(i):'')+'</button>';}).join("");
   let foot='';
   if(mode==="bank"){
-    foot='<div class="row" style="margin-top:8px;justify-content:space-between"><div class="row" style="gap:8px">'+(!show?'<button class="btn" data-act="answer" '+(sel==null&&q.tipo!=="aberta"?"disabled":"")+'>'+(q.tipo==="aberta"?"Ver gabarito":"Responder")+'</button>':'')+
+    foot='<div class="row qfoot" style="margin-top:8px;justify-content:space-between"><div class="row qfoot-a" style="gap:8px">'+(!show?'<button class="btn" data-act="answer" '+(sel==null&&q.tipo!=="aberta"?"disabled":"")+'>'+(q.tipo==="aberta"?"Ver gabarito":"Responder")+'</button>':'')+
       (!show&&q.tipo!=="aberta"?'<button class="btn ghost'+(qview.guess?' on':'')+'" data-act="guess" aria-pressed="'+(qview.guess?'true':'false')+'" title="Opcional: marque se não tem certeza. Mesmo acertando, o tema vai pra revisão.">'+(qview.guess?'✓ Chutei':'Chutei')+'</button>':'')+
-      '<button class="btn ghost" data-act="save-q" data-id="'+q.id+'">'+(S.saved.includes(q.id)?"★ Salva":"☆ Salvar")+'</button></div><div class="row" style="gap:8px"><button class="btn ghost" data-act="q-prev" '+(qf.idx===0?"disabled":"")+'>Anterior</button><button class="btn dark" data-act="q-next">'+(qf.idx>=filteredQ().length-1?"Finalizar lista":"Próxima")+'</button></div></div>';
+      '<button class="btn ghost" data-act="save-q" data-id="'+q.id+'" aria-label="Salvar questão">'+(show?(S.saved.includes(q.id)?"★ Salva":"☆ Salvar"):(S.saved.includes(q.id)?"★<span class=\"hide-m\"> Salva</span>":"☆<span class=\"hide-m\"> Salvar</span>"))+'</button></div><div class="row qfoot-n" style="gap:8px"><button class="btn ghost" data-act="q-prev" '+(qf.idx===0?"disabled":"")+'>‹ Anterior</button><button class="btn dark" data-act="q-next">'+(qf.idx>=filteredQ().length-1?"Finalizar lista":"Próxima ›")+'</button></div></div>';
     if(show){foot+='<div class="coment"><div class="row" style="align-items:center;gap:10px">'+(q.anul?'<span class="tag warn">Questão anulada · resposta mais aceita: '+L[q.c]+'</span>':isOk(q,sel)?'<span class="tag ok">Você acertou</span>'+chuteBtn(q):'<span class="tag bad">Resposta correta: '+L[q.c]+'</span>')+'<b>Comentário</b></div>'+(S.ans[q.id]&&S.ans[q.id].pista?'<p class="sub" style="font-size:13px;margin:6px 0 0">Você usou '+S.ans[q.id].pista+' pista'+(S.ans[q.id].pista>1?'s':'')+(S.ans[q.id].ok?', então o tema vai pra revisão mesmo com o acerto.':'.')+'</p>':'')+motBox(q)+conceptBox(q)+statsBox(q)+comFull(q,(q.tab&&q.tab.length?'<div class="resumo"><table><thead><tr>'+q.tab[0].map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+q.tab.slice(1).map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':''))+
       tutorBox(q)+noteBox(q)+'</div>';}
   }
@@ -1200,7 +1208,7 @@ function vSim(){
   const answered=Object.keys(run.ans).length;
   return '<div class="head"><div><h1>'+esc(run.nome)+'</h1><p class="sub">'+answered+' de '+run.qs.length+' respondidas</p></div><div class="row" style="align-items:center"><span class="timer" id="timer" aria-live="off">'+mm+':'+ss+'</span><button class="btn dark" data-act="sim-finish">Entregar prova</button></div></div>'+
   '<div class="row" style="align-items:flex-start;gap:16px"><div style="flex:999 1 520px;min-width:0"><div class="sub" id="qtop" style="margin-bottom:8px;scroll-margin-top:76px">Questão '+(run.i+1)+' de '+run.qs.length+'</div>'+qCard(q,"sim")+
-  '<div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn ghost" data-act="sim-prev" '+(run.i===0?"disabled":"")+'>Anterior</button>'+(()=>{const fl=run.flag&&run.flag[run.qs[run.i]];return '<button class="btn ghost'+(fl?' on':'')+'" data-act="sim-flag" aria-pressed="'+(fl?'true':'false')+'" title="Marque as questões em que ficou na dúvida. Se acertar, o tema vai pra revisão.">'+(fl?'⚑ Marcada pra revisar':'⚑ Marcar pra revisar')+'</button>';})()+'<button class="btn" data-act="sim-next" '+(run.i===run.qs.length-1?"disabled":"")+'>Próxima</button></div></div>'+
+  '<div class="row simfoot" style="justify-content:space-between;margin-top:12px"><button class="btn ghost" data-act="sim-prev" '+(run.i===0?"disabled":"")+'>Anterior</button>'+(()=>{const fl=run.flag&&run.flag[run.qs[run.i]];return '<button class="btn ghost'+(fl?' on':'')+'" data-act="sim-flag" aria-pressed="'+(fl?'true':'false')+'" title="Marque as questões em que ficou na dúvida. Se acertar, o tema vai pra revisão.">'+(fl?'⚑ Marcada<span class="hide-m"> pra revisar</span>':'⚑ <span class="hide-m">Marcar pra </span>revisar')+'</button>';})()+'<button class="btn" data-act="sim-next" '+(run.i===run.qs.length-1?"disabled":"")+'>Próxima</button></div></div>'+
   '<div class="card pad-s simmap" style="flex:1 1 220px"><b>Mapa da prova</b><div class="qnav" style="margin-top:10px">'+run.qs.map((id,i)=>'<button class="'+(i===run.i?"cur":(run.ans[id]!=null?"done":""))+(run.flag&&run.flag[id]?" flag":"")+'" data-act="sim-go" data-i="'+i+'" aria-label="Ir para questão '+(i+1)+(run.flag&&run.flag[id]?' (marcada pra revisar)':'')+'">'+(i+1)+'</button>').join("")+'</div>'+(run.flag&&Object.keys(run.flag).length?'<p class="sub" style="font-size:12px;margin:10px 0 0">⚑ = marcada pra revisar. Se acertar, conta na nota e o tema vai pra revisão.</p>':'')+'</div></div>';
 }
 function refCorte(b,esp){const k=b==="ENAMED/ENARE"?"ENARE":b==="ISCMSP"?"SCMSP":b;const t=NCE[k];if(!t)return null;
