@@ -802,12 +802,12 @@ function stCard(){const u=S.user||{};const meta=(u.horas||20)*3600;const wk=stWe
   '<div class="bar-h" style="margin:6px 0 4px"><i style="width:'+pct+'%"></i></div>'+
   '<div class="chart" style="max-width:620px;margin-top:10px"><p class="sub" style="margin:0 0 4px;font-size:13px">Minutos estudados por dia</p>'+barChart(days.map(x=>({label:dayKey(x.d),short:nm[x.d.getDay()],value:Math.round(x.s/60),color:"#0FA3A3"})),{unit:"m",label:"Minutos estudados por dia",h:220})+'</div></div>';}
 function corteFor(b){const e=espOf()||"Clínica Médica";const r=refCorte(b,e);if(r&&r.pct!=null)return {corte:r.pct,nc:{ref:(r.esp!==e?"ref.: ":"")+r.esp+" "+r.ano,fonte:"Nota de corte publicada"+(r.esp!==e?" (sem dado de "+e+" nesta banca)":"")}};const nc=NC[b]||NC[bancaQ(b)];if(nc)return {corte:nc.corte,nc:{ref:"ref.: "+nc.ref,fonte:nc.fonte}};return {corte:65,nc:null};}
-const MIN_CHANCE=30;
+const MIN_CHANCE=100;
 function chanceApr(b){const bq=bancaQ(b);const L=Object.entries(S.ans).map(([id,r])=>[qById(id),r]).filter(([q])=>q&&q.banca===bq);
   const n=L.length;const cf=corteFor(b);const nc=cf.nc;const corte=cf.corte;
   if(n<MIN_CHANCE)return {b,n,acc:null,corte,p:null,nc,falta:MIN_CHANCE-n};
   const acc=L.filter(([,r])=>r.ok).length/n;
-  const conf=Math.min(1,n/80);const z=(acc*100-corte)/7;const p0=1/(1+Math.exp(-z));const p=Math.round((0.5+(p0-0.5)*(0.4+0.6*conf))*100);
+  const conf=Math.min(1,n/250);const z=(acc*100-corte)/7;const p0=1/(1+Math.exp(-z));const p=Math.round((0.5+(p0-0.5)*(0.4+0.6*conf))*100);
   return {b,n,acc:Math.round(acc*100),corte,p:Math.max(1,Math.min(99,p)),nc};}
 function vChance(){const u=S.user||{};const bs=(u.bancas&&u.bancas.length?u.bancas:["ENARE"]);const s=stats();
   const all=[...new Set(Q.filter(isOf).map(q=>q.banca))].map(b=>{const L=Object.entries(S.ans).map(([id,r])=>[qById(id),r]).filter(([q])=>q&&q.banca===b);return {b,n:L.length,pct:L.length?Math.round(L.filter(([,r])=>r.ok).length/L.length*100):0};}).filter(x=>x.n);
