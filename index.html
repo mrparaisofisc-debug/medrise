@@ -137,6 +137,7 @@ table.t td{padding:10px;border-bottom:1px solid #EAF2F1;vertical-align:top}
 .qnav button.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
 .qnav button.rok{background:#E1F1EF;border-color:#A9D8D3;color:#0F766E}.qnav button.rbad{background:#FDECEC;border-color:#F3B4B4;color:#B42318}
 .resmap{margin-bottom:14px}
+.alt>span{overflow-wrap:anywhere;min-width:0}.card{overflow-wrap:break-word}
 @media(max-width:760px){.hide-m{display:none}
 .qfoot{flex-direction:column;align-items:stretch!important;gap:10px!important}
 .qfoot-a,.qfoot-n{display:flex!important;flex-wrap:nowrap!important;gap:8px!important;width:100%}
@@ -1518,7 +1519,7 @@ function planToday(){if(!S.user)return null;plInit();const u=S.user;const pd=pro
   const today=dayKey();const past=Object.entries(S.pl.days).filter(([k])=>k<today).sort().slice(-14);let back=0;past.forEach(([k,v])=>{back+=Math.max(0,(v.t||0)-doneOn(k));});
   const remDays=d!=null&&d>0?Math.max(1,Math.round(d*6/7)):30;const extra=Math.min(Math.round(base*0.5),Math.ceil(back/Math.min(remDays,14)));
   const total=base+extra;const revShare=F.k==="cob"?0.25:F.k==="cons"?0.4:0.5;const due=cxDue().length;const rev=Math.min(due,Math.round(total*revShare));const nova=total-rev;
-  if(!S.pl.days[today]||S.pl.days[today].t!==total){S.pl.days[today]={t:total};}
+  if(!S.pl.days[today]||S.pl.days[today].t!==total){const old=S.pl.days[today];S.pl.days[today]={t:total};if(old&&old.ids)S.pl.days[today].ids=old.ids;}
   const W=tPeso();const TS=temaStats();const now=Date.now();
   const sc=Object.entries(W).map(([t,w])=>{const st=TS[t];const acc=st&&st.n?st.ok/st.n:null;let s=w*100;if(F.k==="cob")s*=st&&st.n?0.6:1.6;else s*=1+(acc==null?0.6:(1-acc)*1.5);if(F.k==="final")s*=1+w*20;if(st&&now-st.last<2*dayMs)s*=0.35;return [+t,s];}).sort((a,b)=>b[1]-a[1]);
   const nT=nova>=24?3:nova>=10?2:1;const temas=sc.slice(0,nT).map(([t])=>t);const per=temas.length?Math.ceil(nova/temas.length):0;
@@ -1583,7 +1584,7 @@ function demoPista(id){const n=(demo.p||{})[id]||0;const ps=(DEMO_PISTA[id]||[])
 function featClick(a,v,t,e){
   if(featClick2(a,v,t,e))return true;
   if(a==="demo-pista"){const id=DEMO_Q[demo.i];demo.p=demo.p||{};demo.p[id]=Math.min(3,(demo.p[id]||0)+1);const b=document.getElementById("demo-box");if(b)b.innerHTML=demoBox();return true;}
-  if(a==="plan-go"){const P=planToday();const ids=treinoIds(P);if(!ids.length){toast("Você já fez todas as questões desses temas. Veja o caderno de erros.");return true;}qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:"",idx:0,list:ids,listName:"Treino do dia"};save();location.hash="#questoes";render();return true;}
+  if(a==="plan-go"){const P=planToday();const dk=dayKey();plInit();const D=S.pl.days[dk]=S.pl.days[dk]||{};if(!D.ids||!D.ids.filter(id=>qById(id)).length){D.ids=treinoIds(P);}const ids=D.ids.filter(id=>qById(id));if(!ids.length){toast("Você já fez todas as questões desses temas. Veja o caderno de erros.");return true;}let st=ids.findIndex(id=>!S.ans[id]);if(st<0){toast("Você já fez o treino de hoje! Pode revisar as questões.");st=0;}qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:"",idx:st,list:ids,listName:"Treino do dia"};save();location.hash="#questoes";render();return true;}
   if(a==="list-exit"){qf.list=null;qf.listName="";qf.idx=0;qf.foco="auto";save();render();return true;}
   if(a==="qf-banca-go"){qf={area:"",tema:"",status:"nao",banca:v,ano:"",dif:"",foco:"",idx:0};save();location.hash="#questoes";render();return true;}
   if(a==="cx-mark"){cxInit();const k=+t.dataset.k;if(!S.cx[k]&&t.dataset.id){const q=qById(t.dataset.id);if(q)cxAdd(q);}cxMark(k,v);toast(v==="sei"?"Marcado: você já sabe. Volta numa revisão mais espaçada.":"Virou flashcard e entra na revisão.");render();if(t.dataset.id)keepOpen(t.dataset.id);return true;}
@@ -1796,7 +1797,7 @@ document.addEventListener("click",e=>{
   if(a==="au-reset"){const em=$("#au-email").value.trim();if(!em){auth.msg="Digite seu e-mail.";render();return;}auth.busy=true;render();
     sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname+"#perfil"}).then(()=>{auth.busy=false;auth.msg="Link enviado! Confira seu e-mail.";render();});return;}
   if(a==="logout"){(sb?sb.auth.signOut():Promise.resolve()).finally(()=>{sbUser=null;S=blank();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}location.hash="#home";render();});return;}
-  if(a==="q-next"||a==="q-prev"){const FL=filteredQ(),n=FL.length;if(a==="q-next"&&qf.idx>=n-1){qf.done=listSig(FL);render();const dc=document.querySelector("[data-act=ql-restart]");if(dc)dc.closest(".card").scrollIntoView({block:"center"});return;}qf.done=null;qf.idx=Math.max(0,Math.min(n-1,qf.idx+(a==="q-next"?1:-1)));qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};render();qScroll();return;}
+  if(a==="q-next"||a==="q-prev"){const FL=filteredQ(),n=FL.length;if(a==="q-next"&&qf.idx>=n-1){qf.done=listSig(FL);render();const dc=document.querySelector("[data-act=ql-restart]");if(dc)dc.closest(".card").scrollIntoView({block:"center"});return;}qf.done=null;qf.idx=Math.max(0,Math.min(n-1,qf.idx+(a==="q-next"?1:-1)));qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};save();render();qScroll();return;}
   if(a==="ql-err"){const L=filteredQ().filter(q=>{const r=S.ans[q.id];return r&&(!r.ok||r.chute);}).map(q=>q.id);qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:qf.foco,idx:0,list:L,listName:"Erradas da lista"};qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};render();window.scrollTo(0,0);return;}
   if(a==="ql-restart"){qf.done=null;qf.idx=0;qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};render();window.scrollTo(0,0);return;}
   if(a==="ql-new"){qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:qf.foco,idx:0};qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};render();window.scrollTo(0,0);return;}
