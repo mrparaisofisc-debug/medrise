@@ -146,6 +146,7 @@ table.t td{padding:10px;border-bottom:1px solid #EAF2F1;vertical-align:top}
 .bib-yrs{display:inline-flex;gap:3px;margin-top:4px;flex-wrap:wrap}.bib-yrs i{font-style:normal;font-size:10px;padding:1px 4px;border-radius:4px;background:#EEF2F2;color:#9AA9A9}.bib-yrs i.on{background:#0F766E;color:#fff}
 .bib-rep{border-top:1px solid var(--line)}.bib-rep>summary{display:flex;gap:10px;align-items:center;padding:12px 0;cursor:pointer;list-style:none}.bib-rep>summary::-webkit-details-marker{display:none}.bib-chev{flex:none;font-size:22px;color:var(--ink2);transition:transform .2s}.bib-rep[open] .bib-chev{transform:rotate(90deg)}.bib-repb{padding:0 0 14px}
 .bib-ok{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800;color:transparent;border:2px solid var(--line)}.bib-ok.on{background:#16A34A;border-color:#16A34A;color:#fff}.bib-prog{font-size:14px;margin:0 0 12px;color:var(--ink2)}
+.bib-st{padding:12px 0;border-top:1px solid var(--line)}.bib-st .bib-bar{grid-template-columns:130px 1fr 52px}
 .bib-list{margin:6px 0;padding-left:18px}.bib-list li{margin:6px 0}
 .bib-tema{margin-bottom:10px;padding:0!important}.bib-tema>summary{display:flex;gap:12px;align-items:center;padding:14px 16px;cursor:pointer;list-style:none}.bib-tema>summary::-webkit-details-marker{display:none}.bib-tema[open]>summary{border-bottom:1px solid var(--line)}
 .bib-sub{padding:14px 16px;border-bottom:1px solid var(--line)}.bib-sub:last-child{border-bottom:0}.bib-sub h3{margin:0 0 2px;font-size:16px}
@@ -1129,13 +1130,26 @@ function dossHTML(d){
 
 const BIB_V="2";let BIB={};
 function bibLoad(id){if(BIB[id]&&BIB[id]!=="loading")return BIB[id];if(BIB[id]==="loading")return null;BIB[id]="loading";
-  fetch("biblia/"+id.replace(/\//g,"_")+".json?v="+BIB_V).then(r=>r.json()).then(j=>{BIB[id]=j;if(route()[0]==="dossie")render();}).catch(()=>{BIB[id]={err:1};if(route()[0]==="dossie")render();});return null;}
+  fetch("biblia/"+id.replace(/\//g,"_")+".json?v="+BIB_V).then(r=>r.json()).then(j=>{BIB[id]=j;if(route()[0]==="dossie"||route()[0]==="desempenho")render();}).catch(()=>{BIB[id]={err:1};if(route()[0]==="dossie")render();});return null;}
 const AREA_CODE={CM:"Clínica Médica",CIR:"Cirurgia",PED:"Pediatria",GO:"Ginecologia e Obstetrícia",PREV:"Medicina Preventiva"};
 function bibTab(t){if(!t||!t.r||!t.r.length)return "";return '<div class="resumo" style="margin:10px 0">'+(t.t?'<b style="display:block;margin-bottom:6px">'+esc(t.t)+'</b>':'')+'<div class="tbl-wrap"><table><thead><tr>'+t.r[0].map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+t.r.slice(1).map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></div>';}
 function bibYears(a,all){return '<span class="bib-yrs">'+all.map(y=>'<i class="'+(a.includes(y)?"on":"")+'">'+String(y).slice(2)+'</i>').join("")+'</span>';}
 function bibSeen(did,k){return !!(((S.bibseen||{})[did]||{})[k]);}
 const bibChk=(did,k)=>'<span class="bib-ok'+(bibSeen(did,k)?' on':'')+'" data-bk="'+k+'" title="Você já viu este resumo">✓</span>';
 function bibProg(did,n){const o=(S.bibseen||{})[did]||{};let c=0;for(let i=0;i<n;i++)if(o['t'+i])c++;return 'Você já viu <b>'+c+' de '+n+'</b> temas';}
+function bibStatsCard(){const u=S.user||{};const ids=[];(u.bancas||[]).forEach(b=>{const d=DOSSIES.find(x=>x.status==="ok"&&(x.inst===b||x.banca===bancaQ(b)));if(d&&!ids.includes(d.id))ids.push(d.id);});Object.keys(S.bibseen||{}).forEach(k=>{if(!ids.includes(k)&&DOSSIES.find(x=>x.id===k))ids.push(k);});
+  if(!ids.length)return "";
+  const rows=ids.map(id=>{const d=DOSSIES.find(x=>x.id===id);const B=bibLoad(id);const o=(S.bibseen||{})[id]||{};
+    if(!B||B.err)return '<div class="bib-st"><b>'+esc(d.nome)+'</b><p class="sub" style="margin:4px 0 0">Carregando…</p></div>';
+    const nt=Math.min(30,B.temas.length),nr=Math.min(30,B.rep.length);let vt=0,vr=0;const falta=[];
+    for(let i=0;i<nt;i++){if(o['t'+i])vt++;else if(falta.length<3)falta.push([i,B.temas[i].t]);}
+    for(let i=0;i<nr;i++)if(o['r'+i])vr++;
+    const pt=Math.round(vt/Math.max(1,nt)*100),pr=Math.round(vr/Math.max(1,nr)*100);
+    return '<div class="bib-st"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><b>'+esc(d.nome)+'</b><a class="btn ghost sm" href="#dossie/'+id+'">Abrir</a></div>'+
+      '<div class="bib-bar"><span>Resumão por tema</span><div class="bar-h"><i style="width:'+pt+'%;background:#16A34A"></i></div><b>'+vt+'/'+nt+'</b></div>'+
+      '<div class="bib-bar"><span>Cai todo ano</span><div class="bar-h"><i style="width:'+pr+'%;background:#16A34A"></i></div><b>'+vr+'/'+nr+'</b></div>'+
+      (falta.length?'<p class="sub" style="font-size:13px;margin:8px 0 0"><b>Próximos a ver:</b> '+falta.map(f=>'<a href="#dossie/'+id+'" data-act="bib-open" data-id="'+id+'" data-i="'+f[0]+'">'+esc(f[1])+'</a>').join(" · ")+'</p>':'<p class="sub" style="font-size:13px;margin:8px 0 0;color:#16A34A"><b>✓ Você viu todos os temas deste dossiê.</b></p>')+'</div>';}).join("");
+  return '<div class="card" style="margin-bottom:16px"><h2>Dossiês: o que você já viu</h2><p class="sub" style="margin:4px 0 10px">Resumos dos dossiês das suas bancas que você já abriu e o que ainda falta.</p>'+rows+'</div>';}
 function vDossie(id){
   const d=DOSSIES.find(x=>x.id===id)||DOSSIES[0];
   const back='<a href="#dossies" class="sub">← Dossiês</a>';
@@ -1347,7 +1361,7 @@ function vCronograma(){
 function vDesempenho(){
   const s=stats();const areaItems=AREAS.map(a=>({label:a,short:a.split(" ")[0].replace("Ginecologia","GO").replace("Medicina","Preventiva"),value:s.by[a].t?Math.round(s.by[a].o/s.by[a].t*100):0,color:AREA_COLOR[a]}));
   const temas=Object.entries(s.byTema).sort((a,b)=>a[1].o/a[1].t-b[1].o/b[1].t);
-  return '<div class="head"><div><h1>Desempenho</h1><p class="sub">Seu aproveitamento por área, por tema, por banca e nos simulados.</p></div></div>'+vChance()+painelHTML()+stCard()+stMaterias()+
+  return '<div class="head"><div><h1>Desempenho</h1><p class="sub">Seu aproveitamento por área, por tema, por banca e nos simulados.</p></div></div>'+vChance()+bibStatsCard()+painelHTML()+stCard()+stMaterias()+
   (s.tot?'<div class="grid g2" style="margin-bottom:16px"><div class="card chart"><h2>Acerto por área</h2>'+barChart(areaItems,{max:100,unit:"%",label:"Acerto por área"})+'</div><div class="card chart"><h2>Questões feitas por área</h2>'+barChart(AREAS.map(a=>({label:a,short:a.split(" ")[0].replace("Ginecologia","GO").replace("Medicina","Preventiva"),value:s.by[a].t,color:AREA_COLOR[a]})),{label:"Questões por área"})+'</div></div>'+
   motCard()+'<div class="card"><h2>Por tema</h2><div class="tbl-wrap"><table class="t" style="margin-top:8px"><thead><tr><th>Tema</th><th>Área</th><th>Feitas</th><th style="width:40%">Acerto</th></tr></thead><tbody>'+temas.map(([t,v])=>{const p=Math.round(v.o/v.t*100);return '<tr><td><b>'+esc(t)+'</b></td><td class="sub">'+esc(v.area)+'</td><td>'+v.t+'</td><td><div class="row" style="align-items:center;gap:10px;flex-wrap:nowrap"><div class="bar-h" style="flex:1"><i style="width:'+p+'%;background:'+(p<60?"var(--bad)":"var(--teal)")+'"></i></div><b>'+p+'%</b></div></td></tr>';}).join("")+'</tbody></table></div></div>':'<div class="empty">Resolva questões ou faça um simulado pra ver seu desempenho. <br><a href="#questoes">Ir para o banco de questões</a></div>');
 }
@@ -1901,6 +1915,7 @@ document.addEventListener("click",e=>{
   if(a==="sug-open"){document.body.classList.remove("menu-open");const sd0=document.getElementById("side");if(sd0)sd0.classList.remove("open");sugOpen();return;}
   if(a==="sug-send"){sugSend(t);return;}
   if(a==="bib-retry"){delete BIB[t.dataset.id];render();return;}
+  if(a==="bib-open"){const id=t.dataset.id,i=t.dataset.i;e.preventDefault();location.hash="#dossie/"+id;setTimeout(function go(n){const el=document.getElementById("bt-"+i);if(el){el.open=true;const tb=document.querySelector(".topbar");const off=(tb&&getComputedStyle(tb).display!=="none"?tb.offsetHeight:0)+60;window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY-off);}else if((n||0)<20)setTimeout(()=>go((n||0)+1),150);},150);return;}
   if(a==="bib-rq"){const B=BIB[t.dataset.id];const r=B&&B.rep[+t.dataset.i];if(r){qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:"",idx:0,list:r.qs.filter(id=>qById(id)),listName:B.banca+" · "+r.k};qfResume();save();location.hash="#questoes";}return;}
   if(a==="bib-qs"){const B=BIB[t.dataset.id];const T=B&&B.temas[+t.dataset.t];const su=T&&T.subs.find(x=>x.s===t.dataset.s);if(su){qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:"",idx:0,list:su.qs.filter(id=>qById(id)),listName:B.banca+" · "+su.s};qfResume();save();location.hash="#questoes";}return;}
   if(a==="ck-pix"){pixCriar();return;}
