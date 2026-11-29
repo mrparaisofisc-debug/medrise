@@ -137,6 +137,21 @@ table.t td{padding:10px;border-bottom:1px solid #EAF2F1;vertical-align:top}
 .qnav button.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
 .qnav button.rok{background:#E1F1EF;border-color:#A9D8D3;color:#0F766E}.qnav button.rbad{background:#FDECEC;border-color:#F3B4B4;color:#B42318}
 .resmap{margin-bottom:14px}
+.bib{max-width:860px}.bib-sec{margin-bottom:14px}.bib-sec h2{margin:0 0 6px}.bib-sec h3{margin:16px 0 8px;font-size:16px}
+.bib-toc{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;position:sticky;top:64px;z-index:5;background:var(--bg,#EEF5F4)}.bib-toc a{flex:none;white-space:nowrap;padding:7px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;background:var(--card,#fff);text-decoration:none;color:inherit}
+.bib-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}.bib-kpis>div{background:#F6FBFA;border-radius:12px;padding:12px}.bib-kpis b{display:block;font-family:Sora;font-size:22px}.bib-kpis span{font-size:12px;color:var(--ink2)}
+.bib-bar{display:grid;grid-template-columns:170px 1fr 44px;gap:10px;align-items:center;margin:6px 0;font-size:14px}.bib-bar b{text-align:right}
+.bib-note{background:#F6FBFA;border-left:4px solid #0F766E;padding:10px 12px;border-radius:8px;margin:14px 0 0}
+.bib-rank{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.bib-rank .n,.bib-tema .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.bib-yrs{display:inline-flex;gap:3px;margin-top:4px;flex-wrap:wrap}.bib-yrs i{font-style:normal;font-size:10px;padding:1px 4px;border-radius:4px;background:#EEF2F2;color:#9AA9A9}.bib-yrs i.on{background:#0F766E;color:#fff}
+.bib-list{margin:6px 0;padding-left:18px}.bib-list li{margin:6px 0}
+.bib-tema{margin-bottom:10px;padding:0!important}.bib-tema>summary{display:flex;gap:12px;align-items:center;padding:14px 16px;cursor:pointer;list-style:none}.bib-tema>summary::-webkit-details-marker{display:none}.bib-tema[open]>summary{border-bottom:1px solid var(--line)}
+.bib-sub{padding:14px 16px;border-bottom:1px solid var(--line)}.bib-sub:last-child{border-bottom:0}.bib-sub h3{margin:0 0 2px;font-size:16px}
+.bib-cob,.bib-res,.bib-ouro,.bib-peg{margin:10px 0;padding:10px 12px;border-radius:10px}.bib-cob{background:#F4F6F8}.bib-res{background:#F6FBFA}.bib-ouro{background:#FFF8E6}.bib-peg{background:#FDF0EF}
+.bib-cob ul,.bib-res ul,.bib-ouro ul,.bib-peg ul{margin:6px 0 0;padding-left:18px}.bib-cob li,.bib-res li,.bib-ouro li,.bib-peg li{margin:5px 0;line-height:1.5}
+.bib-ck{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bib-ck label{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+body.dark .bib-kpis>div,body.dark .bib-note,body.dark .bib-res{background:rgba(255,255,255,.05)}body.dark .bib-cob{background:rgba(255,255,255,.04)}body.dark .bib-ouro{background:rgba(255,200,60,.08)}body.dark .bib-peg{background:rgba(255,80,80,.08)}body.dark .bib-toc{background:var(--bg)}
+@media(max-width:760px){.bib-kpis{grid-template-columns:1fr 1fr}.bib-bar{grid-template-columns:110px 1fr 38px;font-size:13px}.bib-ck{grid-template-columns:1fr}.bib-toc{top:56px}.bib-sec{padding:16px!important}}
 @media(max-width:760px){.doss-wrap{flex-direction:column!important;gap:12px!important}.doss-wrap>.toc{order:-1;width:100%!important;position:static!important;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;align-items:center;padding:10px 12px!important}.doss-wrap>.toc>b{flex:none;font-size:13px}.doss-wrap>.toc>a{flex:none;white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;margin:0!important}.doss-wrap>.doss{width:100%;padding:18px!important}.parec{flex-direction:row!important}.parec .btn{width:auto!important;flex:0 0 auto;font-size:13px;padding:6px 12px}}
 .alt>span{overflow-wrap:anywhere;min-width:0}.card{overflow-wrap:break-word}
 @media(max-width:760px){.hide-m{display:none}
@@ -1107,19 +1122,56 @@ function dossHTML(d){
   return h;
 }
 
+const BIB_V="1";let BIB={};
+function bibLoad(id){if(BIB[id]&&BIB[id]!=="loading")return BIB[id];if(BIB[id]==="loading")return null;BIB[id]="loading";
+  fetch("biblia/"+id.replace(/\//g,"_")+".json?v="+BIB_V).then(r=>r.json()).then(j=>{BIB[id]=j;if(route()[0]==="dossie")render();}).catch(()=>{BIB[id]={err:1};if(route()[0]==="dossie")render();});return null;}
+const AREA_CODE={CM:"Clínica Médica",CIR:"Cirurgia",PED:"Pediatria",GO:"Ginecologia e Obstetrícia",PREV:"Medicina Preventiva"};
+function bibTab(t){if(!t||!t.r||!t.r.length)return "";return '<div class="resumo" style="margin:10px 0">'+(t.t?'<b style="display:block;margin-bottom:6px">'+esc(t.t)+'</b>':'')+'<div class="tbl-wrap"><table><thead><tr>'+t.r[0].map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+t.r.slice(1).map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></div>';}
+function bibYears(a,all){return '<span class="bib-yrs">'+all.map(y=>'<i class="'+(a.includes(y)?"on":"")+'">'+String(y).slice(2)+'</i>').join("")+'</span>';}
 function vDossie(id){
   const d=DOSSIES.find(x=>x.id===id)||DOSSIES[0];
-  if(d.status!=="ok"){return '<a href="#dossies" class="sub">← Dossiês</a><div class="head" style="margin-top:8px"><div><h1>'+esc(d.nome)+'</h1><p class="sub">'+esc(d.inst)+'</p></div></div><div class="card"><span class="tag warn">Em produção</span><h2 style="margin-top:10px">Este dossiê está sendo montado</h2><p class="sub">Estamos analisando as provas oficiais de '+esc(d.inst)+'. Enquanto isso, veja o <a href="#dossie/enare">Dossiê ENAMED/ENARE</a>.</p></div>';}
-  const html=S.hl[d.id]||dossHTML(d);
-  return '<a href="#dossies" class="sub">← Dossiês</a><div class="head" style="margin-top:8px"><div><h1>'+esc(d.nome)+' '+d.anos+'</h1><p class="sub">Selecione qualquer trecho pra grifar em 3 cores ou anotar. Tudo fica salvo em "Salvos e Grifos".</p></div><div class="row"><button class="btn ghost sm" data-act="speak" data-src="doss">'+ic("play").replace('<svg','<svg width="16" height="16"')+' Ouvir resumo</button><button class="btn ghost sm" data-act="hl-clear" data-id="'+d.id+'">Limpar grifos</button><a class="btn sm" href="#questoes">Fazer as questões desta banca</a></div></div>'+
-  parecidasCard(d.banca,true)+'<div class="row doss-wrap" style="align-items:flex-start;flex-wrap:nowrap;gap:28px"><article class="card doss" id="doss" data-id="'+d.id+'" style="flex:1;min-width:0">'+html+'</article>'+
-  '<aside style="width:220px;flex:none;position:sticky;top:20px" class="toc card pad-s"><b>Neste dossiê</b>'+[["d-raio","Raio-X da banca"],["d-top","Temas cobrados"],["d-resumo","Resumo"],["d-relampago","Questões relâmpago"],["d-nao","O que não cai"],["d-vespera","Checklist da véspera"]].map(x=>'<a href="javascript:void(0)" data-act="goto" data-v="'+x[0]+'">'+x[1]+'</a>').join("")+'</aside></div>';
+  const back='<a href="#dossies" class="sub">← Dossiês</a>';
+  if(d.status!=="ok")return back+'<div class="card" style="margin-top:10px"><span class="tag warn">Em produção</span><h2 style="margin-top:10px">Este dossiê está sendo montado</h2></div>';
+  const B=bibLoad(d.id);
+  if(!B)return back+'<div class="card" style="margin-top:10px;text-align:center;padding:30px"><div class="ck-spin"></div><p class="sub" style="margin-top:12px">Carregando o dossiê completo de '+esc(d.inst)+'…</p></div>';
+  if(B.err)return back+'<div class="card" style="margin-top:10px"><p>Não foi possível carregar o dossiê agora. Verifique a internet e tente de novo.</p><button class="btn" data-act="bib-retry" data-id="'+d.id+'">Tentar de novo</button></div>';
+  const Y=B.years;const top=B.temas.slice(0,30);const ck=(S.bibck||{})[d.id]||{};
+  const toc=[["b-perfil","Perfil"],["b-top","O que mais cai"],["b-sempre","Cai todo ano"],["b-resumo","Resumão por tema"],["b-nao","O que não cai"],["b-peg","Pegadinhas"],["b-vespera","Véspera"]];
+  let h=back+'<div class="head" style="margin-top:8px"><div><h1>'+esc(d.nome)+'</h1><p class="sub">O resumão da banca: perfil da prova, o que mais cai, o que não cai, resumo de cada tema com dicas e pegadinhas, e checklist da véspera. Feito a partir de '+B.n+' questões oficiais ('+esc(B.anos)+').</p></div><a class="btn sm" href="#questoes" data-act="qf-banca-go" data-v="'+esc(d.banca)+'">Fazer as questões desta banca</a></div>';
+  h+='<div class="bib-toc">'+toc.map(x=>'<a href="javascript:void(0)" data-act="goto" data-v="'+x[0]+'">'+x[1]+'</a>').join("")+'</div>';
+  h+='<article class="bib">';
+  // 1 perfil
+  h+='<section class="card bib-sec" id="b-perfil"><h2>1. Perfil da prova</h2><div class="bib-kpis"><div><b>'+B.n+'</b><span>questões analisadas</span></div><div><b>'+Y.length+'</b><span>provas ('+Y[0]+'–'+Y[Y.length-1]+')</span></div><div><b>'+B.est.caso+'%</b><span>casos clínicos</span></div><div><b>'+B.est.alt+'</b><span>alternativas por questão</span></div><div><b>'+(B.est.tam>500?"Longo":B.est.tam>280?"Médio":"Curto")+'</b><span>enunciado (~'+B.est.tam+' caracteres)</span></div><div><b>'+B.est.anul+'</b><span>anuladas no período</span></div></div>';
+  h+='<h3>Peso de cada grande área</h3>'+B.areas.map(a=>'<div class="bib-bar"><span>'+esc(a[0])+'</span><div class="bar-h"><i style="width:'+Math.min(100,a[2]*2.5)+'%;background:'+(AREA_COLOR[a[0]]||"var(--ink)")+'"></i></div><b>'+a[2]+'%</b></div>').join("");
+  h+='<h3>Ano a ano (% de cada área)</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Ano</th><th>Questões</th><th>CM</th><th>CIR</th><th>PED</th><th>GO</th><th>PREV</th></tr></thead><tbody>'+Object.entries(B.porAno).map(([y,v])=>'<tr><td><b>'+y+'</b></td>'+v.map((x,i)=>'<td>'+x+(i?'%':'')+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+  const lead=B.areas.slice().sort((a,b)=>b[1]-a[1])[0];
+  h+='<p class="bib-note">Em resumo: '+(Math.max(...B.areas.map(a=>a[2]))-Math.min(...B.areas.map(a=>a[2]))<=8?'prova <b>equilibrada</b> entre as cinco áreas':'prova com peso maior em <b>'+esc(lead[0])+'</b> ('+lead[2]+'%)')+', '+(B.est.caso>=70?'quase toda em <b>casos clínicos</b>: treine raciocínio a partir da história, não decoreba solta':B.est.caso>=45?'com metade das questões em casos clínicos':'com muitas questões <b>diretas/conceituais</b>: vale revisar definições e números')+'.</p></section>';
+  // 2 top
+  h+='<section class="card bib-sec" id="b-top"><h2>2. O que mais cai</h2><p class="sub">Os temas que mais aparecem na prova, do mais cobrado pro menos. Os quadradinhos mostram em quais anos o tema caiu.</p>'+B.temas.slice(0,20).map((t,i)=>'<div class="bib-rank"><span class="n">'+(i+1)+'</span><div style="flex:1;min-width:0"><b>'+esc(t.t)+'</b><div class="sub" style="font-size:12px">'+esc(AREA_CODE[t.a]||t.a)+' · '+t.n+' questões · '+t.pct+'% da prova</div>'+bibYears(t.anos,Y)+'</div><a href="javascript:void(0)" class="btn ghost sm" data-act="goto" data-v="bt-'+i+'">Resumo</a></div>').join("")+'</section>';
+  // 3 sempre
+  h+='<section class="card bib-sec" id="b-sempre"><h2>3. Cai todo ano (assuntos que se repetem)</h2><p class="sub">Assuntos específicos que a banca cobrou em mais de um ano. Esses são obrigatórios.</p><ul class="bib-list">'+B.rep.slice(0,30).map(r=>'<li><b>'+esc(r[0])+'</b> <span class="sub">('+esc(r[3])+')</span><br><span class="sub" style="font-size:12px">'+r[1]+' questões · caiu em '+r[2].join(", ")+'</span></li>').join("")+'</ul></section>';
+  // 4 resumão
+  h+='<section class="bib-sec" id="b-resumo"><h2 style="margin:6px 0 4px">4. Resumão por tema</h2><p class="sub" style="margin-bottom:12px">Os '+top.length+' temas mais cobrados, em ordem. Em cada um: o que a banca já cobrou, o resumo do que precisa saber, dica de ouro e pegadinha. Toque no tema pra abrir.</p>'+
+    top.map((t,i)=>'<details class="card bib-tema" id="bt-'+i+'"'+(i<2?' open':'')+'><summary><span class="n">'+(i+1)+'</span><span style="flex:1;min-width:0"><b>'+esc(t.t)+'</b><br><span class="sub" style="font-size:12px">'+t.n+' questões · '+t.pct+'% da prova</span></span></summary>'+
+      t.subs.map(su=>'<div class="bib-sub"><h3>'+esc(su.s)+' <span class="sub" style="font-size:13px;font-weight:500">· '+su.n+' questões</span></h3>'+bibYears(su.anos,Y)+
+        (su.k&&su.k.length?'<div class="bib-cob"><b>O que a banca já cobrou</b><ul>'+su.k.map(k=>'<li>'+esc(k[0])+' <span class="sub">('+k[1]+'x · '+k[2].join(", ")+')</span></li>').join("")+'</ul></div>':'')+
+        ((su.conc&&su.conc.length)||(su.tema&&su.tema.length)?'<div class="bib-res"><b>Resumo: o que você precisa saber</b><ul>'+(su.conc||[]).map(x=>'<li>'+esc(x)+'</li>').join("")+(su.tema||[]).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':'')+
+        bibTab(su.tab)+
+        (su.ouro&&su.ouro.length?'<div class="bib-ouro"><b>💡 Dica de ouro</b><ul>'+su.ouro.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':'')+
+        (su.peg&&su.peg.length?'<div class="bib-peg"><b>⚠️ Pegadinha de prova</b><ul>'+su.peg.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':'')+
+        (su.qs&&su.qs.length?'<button class="btn ghost sm" data-act="bib-qs" data-id="'+d.id+'" data-t="'+i+'" data-s="'+esc(su.s)+'">Fazer as '+su.qs.length+' questões da banca sobre isso</button>':'')+'</div>').join("")+'</details>').join("")+
+    (B.temas.length>30?'<div class="card bib-sec"><h3>Outros temas que já caíram (menos frequentes)</h3><p class="sub">'+B.temas.slice(30).map(t=>esc(t.t)+' ('+t.n+')').join(" · ")+'</p></div>':'')+'</section>';
+  // 5 não cai
+  h+='<section class="card bib-sec" id="b-nao"><h2>5. O que não cai (ou quase não cai)</h2><p class="sub">Comparado com as outras bancas do Brasil. Não é pra ignorar 100%, mas é o último lugar pra gastar tempo.</p>'+(B.nao.length?'<h3>Não caiu nenhuma vez em '+esc(B.anos)+'</h3><ul class="bib-list">'+B.nao.map(x=>'<li>'+esc(x[0])+' <span class="sub">(nas outras bancas: '+x[1]+'% das questões)</span></li>').join("")+'</ul>':'')+(B.baixo.length?'<h3>Cai bem menos que nas outras bancas</h3><ul class="bib-list">'+B.baixo.map(x=>'<li>'+esc(x[0])+' <span class="sub">('+x[1]+'% aqui vs '+x[2]+'% nas outras)</span></li>').join("")+'</ul>':'')+'</section>';
+  // 6 pegadinhas
+  h+='<section class="card bib-sec" id="b-peg"><h2>6. Pegadinhas e dicas de ouro da banca</h2>'+(B.pegs.length?'<div class="bib-peg"><b>⚠️ Pegadinhas que essa banca já usou</b><ul>'+B.pegs.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':'')+(B.ouros.length?'<div class="bib-ouro"><b>💡 Dicas de ouro</b><ul>'+B.ouros.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':'')+(!B.pegs.length&&!B.ouros.length?'<p class="sub">As pegadinhas específicas desta banca entram conforme os comentários completos das provas forem publicados. Veja as pegadinhas de cada tema no Resumão (seção 4).</p>':'')+'</section>';
+  // 7 véspera
+  const vs=B.rep.slice(0,25);const done=vs.filter((r,i)=>ck[i]).length;
+  h+='<section class="card bib-sec" id="b-vespera"><h2>7. Checklist da véspera</h2><p class="sub">Os '+vs.length+' assuntos que mais se repetem. Marque o que já revisou ('+done+'/'+vs.length+').</p><div class="bib-ck">'+vs.map((r,i)=>'<label><input type="checkbox" data-act="bib-ck" data-id="'+d.id+'" data-i="'+i+'"'+(ck[i]?' checked':'')+'> <span>'+esc(r[0])+'</span></label>').join("")+'</div><p class="sub" style="font-size:12px;margin-top:12px">Dossiê montado a partir das provas oficiais e dos comentários da MedRise. Os resumos de cada tema reúnem os pontos-chave das questões comentadas desse assunto.</p></section>';
+  h+='</article>';
+  return h;
 }
-function afterDossie(){
-  const c=document.getElementById("d-chart");const art=document.getElementById("doss");if(!c||!art)return;
-  const d=DOSSIES.find(x=>x.id===art.dataset.id);const qs=Q.filter(q=>q.banca===d.banca&&!q.dup);
-  c.innerHTML='<h3 style="margin-bottom:8px">Questões por área (% da prova)</h3>'+barChart(AREAS.map(a=>({label:a,short:a.split(" ")[0].replace("Ginecologia","GO").replace("Medicina","Preventiva"),value:Math.round(qs.filter(q=>q.area===a).length/qs.length*100),color:AREA_COLOR[a]})),{unit:"%",max:40,h:200,label:"Questões por área"});
-}
+function afterDossie(){}
 
 function curQ(){const r=route()[0];if(r==="sim"&&run)return qById(run.qs[run.i]);return filteredQ()[qf.idx];}
 function filteredQ(){if(qf.list&&qf.list.length)return qf.list.map(qById).filter(Boolean);const _e=espOf(),_m=focoMode();return Q.filter(q=>!q.dup&&(!q.ined||q.esp===_e||qf.banca===q.banca)&&(!_m||inEspFocus(_e,q,_m))&&(!qf.banca||q.banca===qf.banca)&&(!qf.ano||String(q.ano)===String(qf.ano))&&(!qf.dif||DIFF[q.id]===qf.dif)&&(!qf.area||q.area===qf.area)&&(!qf.tema||q.tema===qf.tema)&&(!qf.status||(qf.keep&&qf.keep.includes(q.id))||(qf.status==="nao"&&!S.ans[q.id])||(qf.status==="erradas"&&S.ans[q.id]&&!S.ans[q.id].ok)||(qf.status==="revisar"&&S.ans[q.id]&&(!S.ans[q.id].ok||S.ans[q.id].chute))||(qf.status==="certas"&&S.ans[q.id]&&S.ans[q.id].ok)||(qf.status==="salvas"&&S.saved.includes(q.id))));}
@@ -1838,6 +1890,8 @@ document.addEventListener("click",e=>{
   if(a==="ck-m"){ck.m=v;render();return;}
   if(a==="sug-open"){document.body.classList.remove("menu-open");const sd0=document.getElementById("side");if(sd0)sd0.classList.remove("open");sugOpen();return;}
   if(a==="sug-send"){sugSend(t);return;}
+  if(a==="bib-retry"){delete BIB[t.dataset.id];render();return;}
+  if(a==="bib-qs"){const B=BIB[t.dataset.id];const T=B&&B.temas[+t.dataset.t];const su=T&&T.subs.find(x=>x.s===t.dataset.s);if(su){qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:"",idx:0,list:su.qs.filter(id=>qById(id)),listName:B.banca+" · "+su.s};qfResume();save();location.hash="#questoes";}return;}
   if(a==="ck-pix"){pixCriar();return;}
   if(a==="ck-retry"){e.preventDefault();mountCheckout(ck.k);return;}
   if(a==="ck-signup"){const em=ck.email||"",nome=(($("#ck-nome")||{}).value||"").trim(),pw=($("#ck-pass")||{}).value||"",er=$("#ck-serr");
@@ -1862,6 +1916,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.dataset.vesp){vesp[t.dataset.vesp]=t.value;render();return;}
   if(t.dataset.f){qf[t.dataset.f]=t.value;qf.keep=null;qf.list=null;qf.listName="";if(t.dataset.f==="area")qf.tema="";qf.idx=0;qfResume();qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};save();render();return;}
+  if(t.dataset.act==="bib-ck"){S.bibck=S.bibck||{};const o=S.bibck[t.dataset.id]=S.bibck[t.dataset.id]||{};if(t.checked)o[t.dataset.i]=1;else delete o[t.dataset.i];save();return;}
   if(t.dataset.act==="plan-done"){S.plan.done[t.dataset.k]=t.checked;save();return;}
   if(t.id==="p-esp"){const x=$("#p-espx");if(x){x.style.display=t.value==="Outra"?"":"none";if(t.value==="Outra")x.focus();}const w=$("#p-tipo-w");if(w)w.style.display=PREQ(t.value)?"":"none";return;}
   
