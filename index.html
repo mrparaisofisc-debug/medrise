@@ -451,6 +451,14 @@ details.err-it[open] .err-chev{transform:rotate(90deg)}
 .err-body img{max-width:100%;height:auto}
 .err-body .resumo,.err-body table{max-width:100%;overflow-x:auto;display:block}
 @media(max-width:600px){details.err-it>summary,.err-body,.err-gh{padding-left:14px;padding-right:14px}}
+.err-fil{margin:0 0 14px;gap:8px}
+.err-prog{height:6px;background:var(--line);border-radius:99px;margin-top:8px;overflow:hidden;max-width:420px}
+.err-prog>div{height:100%;background:#2f9e6a;border-radius:99px;transition:width .3s}
+.err-ck{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+details.err-it.rev .err-ck{background:#2f9e6a;border-color:#2f9e6a}
+details.err-it.rev .err-tx{color:var(--mute)}
+.err-foot{display:none;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+details.err-it.rev .err-foot{display:flex}
 </style>
 <!-- Meta Pixel (medrisebr.com) -->
 <script>
@@ -1451,17 +1459,26 @@ function revBlock(q,a){
 
    (q.tut?'<div class="tutor"><b>Tutor MedRise:</b> '+esc(q.tut)+'</div>':'')+'</div></div>';
 }
+let errF="pend";
+function errRev(q){const t=(S.rvq||{})[q.id];const r=S.ans[q.id]||{};return !!t&&t>=(r.ts||0);}
 function vErros(emb){
   const errs=Object.entries(S.ans).filter(([,r])=>!r.ok||r.chute).map(([id])=>qById(id)).filter(Boolean);
   const by={};errs.forEach(q=>{(by[q.tema]=by[q.tema]||[]).push(q);});
   const head=emb?'':'<div class="head"><div><h1>Caderno de Erros</h1><p class="sub">Toda questão que você erra, no banco ou em simulado, vem pra cá, agrupada por tema. As que você acertou no chute também.</p></div></div>';
   if(!errs.length)return head+'<div class="empty">Nenhum erro por enquanto.</div>';
+  const nRev=errs.filter(errRev).length,nPen=errs.length-nRev;
+  const vis=errs.filter(q=>errF==="all"||(errF==="rev")===errRev(q));
+  Object.keys(by).forEach(k=>delete by[k]);vis.forEach(q=>{(by[q.tema]=by[q.tema]||[]).push(q);});
   const nT=Object.keys(by).length;
-  const bar='<div class="err-top"><span class="sub"><b style="color:var(--ink,#06343F)">'+errs.length+' quest'+(errs.length>1?'ões':'ão')+'</b> em '+nT+' tema'+(nT>1?'s':'')+'</span><button class="btn" data-act="redo-errs">Refazer todas</button></div>';
+  const fil='<div class="chips err-fil">'+[["pend","Pra revisar ("+nPen+")"],["rev","Revisadas ("+nRev+")"],["all","Todas ("+errs.length+")"]].map(([k,l])=>'<button class="chip'+(errF===k?' on':'')+'" data-act="err-f" data-v="'+k+'">'+l+'</button>').join("")+'</div>';
+  const prog='<div class="err-prog"><div style="width:'+Math.round(nRev/errs.length*100)+'%"></div></div>';
+  const bar='<div class="err-top"><div style="flex:1;min-width:220px"><span class="sub"><b style="color:var(--ink,#06343F)">'+nRev+' de '+errs.length+' revisadas</b>'+(nPen?' · faltam '+nPen:' · tudo revisado 🎉')+'</span>'+prog+'</div><button class="btn" data-act="redo-errs">Refazer todas</button></div>'+fil;
+  if(!vis.length)return head+bar+'<div class="empty">'+(errF==="pend"?'Nada pendente: você já revisou todas as questões erradas. 👏':'Nenhuma questão revisada ainda. Abra uma questão pra ver o comentário e ela fica marcada como revisada.')+'</div>';
   const groups=Object.entries(by).sort((a,b)=>b[1].length-a[1].length).map(([t,qs])=>'<div class="card err-grp"><div class="err-gh"><h2>'+esc(t)+'</h2><span class="tag bad">'+qs.length+'</span></div>'+qs.map(q=>{const r=S.ans[q.id]||{};const ab=q.tipo==="aberta";
     const st=r.ok&&r.chute?'<span class="tag warn">Acertou no chute</span>':(r.mot?'<span class="tag gray">'+esc((MOT.find(m=>m[0]===r.mot)||["",""])[1])+'</span>':'');
     const ans=ab?'<span class="tag gray">Resposta aberta</span>':'<span class="tag bad">Sua: '+(r.ch!=null&&r.ch>=0?L[r.ch]:'—')+'</span><span class="tag ok">Gabarito: '+corrL(q)+'</span>';
-    return '<details class="err-it"><summary><div class="err-sum"><div class="err-meta"><span class="tag gray">'+esc(q.banca+' '+q.ano)+'</span>'+ans+st+'</div><p class="err-tx">'+esc(q.e)+'</p></div><span class="err-chev" aria-hidden="true">›</span></summary><div class="err-body">'+motBox(q)+revBlock(q,r.ch)+'</div></details>';}).join("")+'</div>').join("");
+    const rv=errRev(q);
+    return '<details class="err-it'+(rv?' rev':'')+'" data-id="'+q.id+'"><summary><span class="err-ck" title="'+(rv?'Revisada':'Pra revisar')+'">'+(rv?'✓':'')+'</span><div class="err-sum"><div class="err-meta"><span class="tag gray">'+esc(q.banca+' '+q.ano)+'</span>'+ans+st+(rv?'<span class="tag ok err-rvtag">Revisada</span>':'')+'</div><p class="err-tx">'+esc(q.e)+'</p></div><span class="err-chev" aria-hidden="true">›</span></summary><div class="err-body">'+motBox(q)+revBlock(q,r.ch)+'<div class="err-foot"><span class="sub" style="font-size:13px">✓ Marcada como revisada</span><button class="btn ghost" data-act="err-unrev" data-v="'+q.id+'">Desmarcar</button></div></div></details>';}).join("")+'</div>').join("");
   return head+bar+motCard(true)+groups;
 }
 function vSalvos(){
@@ -1940,6 +1957,7 @@ function finishSim(){
   try{if(sb&&sbUser&&run.qs.length>=10)sb.from("sim_results").insert({user_id:sbUser.id,sid:run.sid,nome:run.nome,ok,total:run.qs.length,pct:Math.round(ok/run.qs.length*1000)/10,secs:Math.round((Date.now()-run.start)/1000)}).then(()=>{rk.data=null;});}catch(e){}
   run=null;S.run=null;save();const idx=S.sims.length-1;location.hash="#res/"+idx;
 }
+document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.classList||!d.classList.contains("err-it")||!d.open)return;const id=d.dataset.id;if(!id)return;S.rvq=S.rvq||{};if(!d.classList.contains("rev")){S.rvq[id]=Date.now();save();d.classList.add("rev");const ck=d.querySelector(".err-ck");if(ck){ck.textContent="✓";ck.title="Revisada";}const m=d.querySelector(".err-meta");if(m&&!m.querySelector(".err-rvtag"))m.insertAdjacentHTML("beforeend",'<span class="tag ok err-rvtag">Revisada</span>');}},true);
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-act]");if(!t)return;const a=t.dataset.act,v=t.dataset.v;if(featClick(a,v,t,e))return;
   if(a==="st-toggle"){S.stPause=!S.stPause;save();stPaint();return;}
@@ -2040,6 +2058,8 @@ document.addEventListener("click",e=>{
   if(a==="acc-recheck"){checkAcc();if(t.tagName!=="A"||!t.getAttribute("href"))return;}
   if(a==="goto"){const lm=$("#lp-menu");if(lm)lm.classList.remove("open");const el=document.getElementById(v);if(el)el.scrollIntoView({behavior:"smooth"});return;}
   if(a==="hl-clear"){delete S.hl[t.dataset.id];S.notes=S.notes.filter(n=>n.id!==t.dataset.id);save();render();toast("Grifos apagados");return;}
+  if(a==="err-f"){errF=v;render();return;}
+  if(a==="err-unrev"){S.rvq=S.rvq||{};delete S.rvq[v];save();render();return;}
   if(a==="redo-errs"){qf={area:"",tema:"",status:"revisar",idx:0};location.hash="#questoes";return;}
   if(a==="flip"){flash.flip=!flash.flip;render();return;}
   if(a==="card"){const q=dueCards()[flash.i];S.cards[q.id]={due:Date.now()+(+v)*864e5};save();flash.flip=false;render();return;}
