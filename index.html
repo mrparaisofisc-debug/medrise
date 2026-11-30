@@ -770,6 +770,7 @@ function schedulePush(){if(!sbUser)return;clearTimeout(syncT);syncT=setTimeout(p
    O servidor só aceita a versão mais nova de cada linha, então nada sobrescreve nada. */
 const SY={timer:null,busy:false,tok:"",pulling:false};
 function syH(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+"."+str.length.toString(36);}
+function syC(v){if(v===null||typeof v!=="object")return JSON.stringify(v);if(Array.isArray(v))return "["+v.map(syC).join(",")+"]";return "{"+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+syC(v[k])).join(",")+"}";}  /* JSON com as chaves em ordem: o banco reordena os campos */
 const SY_MAP=["ans","cx","cxq","rvq","cards","hl","qhl","qnote","bibck","bibseen","rvLog","study","stA","stT"];
 const SY_SET=["saved","read"];
 const SY_ARR=["sims","notes"];
@@ -781,14 +782,14 @@ function syKK(key){const i=key.indexOf("|");return {kind:key.slice(0,i),k:key.sl
 function syFlat(){const F={};if(!S||!S.user)return F;
   SY_MAP.forEach(kind=>{const o=S[kind];if(o&&typeof o==="object"&&!Array.isArray(o))for(const k in o){if(o[k]!==undefined)F[kind+"|"+k]=o[k];}});
   SY_SET.forEach(kind=>{(Array.isArray(S[kind])?S[kind]:[]).forEach(id=>{F[kind+"|"+id]=1;});});
-  SY_ARR.forEach(kind=>{(Array.isArray(S[kind])?S[kind]:[]).forEach(x=>{F[kind+"|"+syH(JSON.stringify(x))]=x;});});
+  SY_ARR.forEach(kind=>{(Array.isArray(S[kind])?S[kind]:[]).forEach(x=>{F[kind+"|"+syH(syC(x))]=x;});});
   if(S.pl){if(S.pl.start)F["misc|pl.start"]=S.pl.start;const D=S.pl.days||{};for(const d in D)F["day|"+d]=D[d];}
   SY_MISC.forEach(f=>{if(S[f]!==undefined&&S[f]!==null)F["misc|"+f]=S[f];});
   return F;}
 function syApply(it,full){const kind=it.kind,k=it.k,v=it.val,del=it.del;
   if(SY_MAP.includes(kind)){if(!S[kind]||typeof S[kind]!=="object")S[kind]={};if(del)delete S[kind][k];else S[kind][k]=v;return true;}
   if(SY_SET.includes(kind)){if(!Array.isArray(S[kind]))S[kind]=[];const i=S[kind].indexOf(k);if(del){if(i>=0)S[kind].splice(i,1);}else if(i<0)S[kind].push(k);return true;}
-  if(SY_ARR.includes(kind)){if(!Array.isArray(S[kind]))S[kind]=[];const i=S[kind].findIndex(x=>syH(JSON.stringify(x))===k);if(del){if(i>=0)S[kind].splice(i,1);}else if(i<0)S[kind].push(v);return true;}
+  if(SY_ARR.includes(kind)){if(!Array.isArray(S[kind]))S[kind]=[];const vk=del?k:syH(syC(v));const i=S[kind].findIndex(x=>{const h=syH(syC(x));return h===k||h===vk;});if(del){if(i>=0&&syH(syC(S[kind][i]))===k)S[kind].splice(i,1);}else if(i<0)S[kind].push(v);return true;}
   if(kind==="day"){S.pl=S.pl||{start:dayKey(),days:{}};S.pl.days=S.pl.days||{};if(del)delete S.pl.days[k];else S.pl.days[k]=v;return true;}
   if(kind==="misc"){if(k==="pl.start"){if(!del&&v){S.pl=S.pl||{days:{}};S.pl.start=v;}return true;}
     if(!SY_MISC.includes(k))return false;
@@ -799,9 +800,10 @@ function syApply(it,full){const kind=it.kind,k=it.k,v=it.val,del=it.del;
     if(k==="run"){run=null;try{restoreRun();}catch(e){}}
     return true;}
   return false;}
+function syDedupe(){SY_ARR.forEach(kind=>{if(!Array.isArray(S[kind]))return;const seen=new Set();S[kind]=S[kind].filter(x=>{const h=syC(x);if(seen.has(h))return false;seen.add(h);return true;});});}
 function syQueue(){if(!sb||!sbUser||!S||!S.user)return;const st=syLoad();if(!st.init)return;
-  const F=syFlat(),now=Date.now();let n=0;
-  for(const key in F){const h=syH(JSON.stringify(F[key]));if(st.h[key]!==h){st.h[key]=h;st.its[key]=now;st.pend[key]=Object.assign(syKK(key),{val:F[key],ts:now});n++;}}
+  syDedupe();const F=syFlat(),now=Date.now();let n=0;
+  for(const key in F){const h=syH(syC(F[key]));if(st.h[key]!==h){st.h[key]=h;st.its[key]=now;st.pend[key]=Object.assign(syKK(key),{val:F[key],ts:now});n++;}}
   for(const key in st.h){if(!(key in F)){delete st.h[key];st.its[key]=now;st.pend[key]=Object.assign(syKK(key),{val:null,ts:now,del:true});n++;}}
   if(n){sySave(st);clearTimeout(SY.timer);SY.timer=setTimeout(()=>syFlush(false),400);}}
 async function syTok(){try{const {data}=await sb.auth.getSession();SY.tok=data&&data.session?data.session.access_token:"";}catch(e){}return SY.tok;}
@@ -821,7 +823,7 @@ async function syPull(full){if(!sb||!sbUser||!S||!S.user||SY.pulling)return fals
       if(st.init&&st.last)q=q.gt("updated_at",st.last);
       const {data,error}=await q;if(error)throw error;
       (data||[]).forEach(it=>{const key=it.kind+"|"+it.k;if(it.updated_at>maxU)maxU=it.updated_at;
-        if((+it.ts||0)>(st.its[key]||0)){const ok=syApply(it,full);if(ok==="skip"){skipped=true;return;}if(ok)changed=true;st.its[key]=+it.ts;if(it.del)delete st.h[key];else st.h[key]=syH(JSON.stringify(it.val));delete st.pend[key];}});
+        if((+it.ts||0)>(st.its[key]||0)){const ok=syApply(it,full);if(ok==="skip"){skipped=true;return;}if(ok)changed=true;st.its[key]=+it.ts;if(it.del)delete st.h[key];else st.h[key]=syH(syC(it.val));delete st.pend[key];}});
       if(!data||data.length<PG)break;from+=PG;}
     if(!skipped)st.last=maxU;st.init=true;sySave(st);
   }catch(e){SY.pulling=false;return false;}
