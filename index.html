@@ -726,7 +726,15 @@ const KEY="medrise_v1";
 let S;
 function blank(){return {study:{},stA:{},stT:{},stPause:false,user:null,ans:{},saved:[],sims:[],hl:{},notes:[],cards:{},read:[],plan:{done:{}}};}
 function load(){try{const r=localStorage.getItem(KEY);S=r?Object.assign(blank(),JSON.parse(r)):blank();}catch(e){S=blank();}}
-function save(){try{if(run){S.run=Object.assign({},run,{left:Math.max(0,run.end-Date.now()),el:Math.max(0,(run._h||Date.now())-run.start)});delete S.run._h;}else S.run=null;}catch(e){}try{S.qf=qf;}catch(e){}S._ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}try{schedulePush();}catch(e){}}
+function save(){try{if(run){S.run=Object.assign({},run,{left:Math.max(0,run.end-Date.now()),el:Math.max(0,(run._h||Date.now())-run.start)});delete S.run._h;}else S.run=null;}catch(e){}try{S.qf=qf;}catch(e){}S._ts=Date.now();try{tabMerge(JSON.parse(localStorage.getItem(KEY)||"null"));}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}try{schedulePush();}catch(e){}}
+/* Várias abas abertas: nunca deixar uma aba velha apagar o que foi feito em outra */
+function tabMerge(O){if(!O||!O.user||!S||!S.user||O.user.nome!==S.user.nome)return false;let ch=false;
+  S.ans=S.ans||{};for(const k in (O.ans||{})){const a=O.ans[k],b=S.ans[k];if(!b||(a.ts||0)>(b.ts||0)){S.ans[k]=a;ch=true;}}
+  if(O.rvq){S.rvq=S.rvq||{};for(const k in O.rvq){if((O.rvq[k]||0)>(S.rvq[k]||0)){S.rvq[k]=O.rvq[k];ch=true;}}}
+  if(O.pl&&O.pl.days){S.pl=S.pl||{start:O.pl.start,days:{}};S.pl.days=S.pl.days||{};for(const d in O.pl.days){const o=O.pl.days[d],m=S.pl.days[d];if(!m){S.pl.days[d]=o;ch=true;continue;}if(!m.ids&&o.ids){m.ids=o.ids;ch=true;}if(o.pos!=null&&(o.pt||0)>(m.pt||0)){m.pos=o.pos;m.pt=o.pt;ch=true;}}}
+  if(O.cx&&S.cx){for(const k in O.cx){if(!S.cx[k]){S.cx[k]=O.cx[k];ch=true;}}}
+  return ch;}
+window.addEventListener("storage",e=>{if(e.key!==KEY||!e.newValue)return;try{if(tabMerge(JSON.parse(e.newValue))){const r=(location.hash||"").slice(1).split("/")[0];if(["inicio","erros","plano","desempenho"].includes(r))render();}}catch(x){}});
 load();
 /* ===== Supabase: contas, sincronização, tutor IA, ranking ===== */
 const SB_URL="https://aqcdmrlhzrguvqgfpjtc.supabase.co",SB_KEY="sb_publishable_mivWPQEyQ7xsWYByyJbmpQ_OKN09KND";
@@ -1800,7 +1808,7 @@ function demoPista(id){const n=(demo.p||{})[id]||0;const ps=(DEMO_PISTA[id]||[])
 function featClick(a,v,t,e){
   if(featClick2(a,v,t,e))return true;
   if(a==="demo-pista"){const id=DEMO_Q[demo.i];demo.p=demo.p||{};demo.p[id]=Math.min(3,(demo.p[id]||0)+1);const b=document.getElementById("demo-box");if(b)b.innerHTML=demoBox();return true;}
-  if(a==="plan-go"){const P=planToday();const dk=dayKey();plInit();const D=S.pl.days[dk]=S.pl.days[dk]||{};if(!D.ids||!D.ids.filter(id=>qById(id)).length){D.ids=treinoIds(P);}const ids=D.ids.filter(id=>qById(id));if(!ids.length){toast("Você já fez todas as questões desses temas. Veja o caderno de erros.");return true;}let st=ids.findIndex(id=>!S.ans[id]);if(st<0){toast("Você já fez o treino de hoje! Pode revisar as questões.");st=0;}qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:"",idx:st,list:ids,listName:"Treino do dia"};save();location.hash="#questoes";render();return true;}
+  if(a==="plan-go"){const P=planToday();const dk=dayKey();plInit();const D=S.pl.days[dk]=S.pl.days[dk]||{};if(!D.ids||!D.ids.filter(id=>qById(id)).length){D.ids=treinoIds(P);}const ids=D.ids.filter(id=>qById(id));if(!ids.length){toast("Você já fez todas as questões desses temas. Veja o caderno de erros.");return true;}let st=ids.findIndex(id=>!S.ans[id]);if(st<0){toast("Você já fez o treino de hoje! Pode revisar as questões.");st=0;}else if(D.pos!=null&&D.pos<ids.length){const p=+D.pos;if(!S.ans[ids[p]])st=p;else{const nx=ids.findIndex((id,i)=>i>p&&!S.ans[id]);st=nx>=0?nx:st;}}qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:"",idx:st,list:ids,listName:"Treino do dia"};save();location.hash="#questoes";render();return true;}
   if(a==="list-exit"){qf.list=null;qf.listName="";qf.idx=0;qf.foco="auto";save();render();return true;}
   if(a==="qf-banca-go"){qf={area:"",tema:"",status:"nao",banca:v,ano:"",dif:"",foco:"",idx:0};save();location.hash="#questoes";render();return true;}
   if(a==="cx-mark"){cxInit();const k=+t.dataset.k;if(!S.cx[k]&&t.dataset.id){const q=qById(t.dataset.id);if(q)cxAdd(q);}cxMark(k,v);toast(v==="sei"?"Marcado: você já sabe. Volta numa revisão mais espaçada.":"Virou flashcard e entra na revisão.");render();if(t.dataset.id)keepOpen(t.dataset.id);return true;}
@@ -1908,7 +1916,7 @@ function render(){
     case "especialidade":html=vEspecialidade();break;
     case "dossies":html=vDossies();break;
     case "dossie":html=vDossie(p);break;
-    case "questoes":html=vQuestoes();break;
+    case "questoes":try{if(qf.listName==="Treino do dia"&&S.pl&&S.pl.days){const D=S.pl.days[dayKey()];if(D&&D.ids&&qf.list&&qf.list.length===D.ids.length&&D.pos!==qf.idx){D.pos=qf.idx;D.pt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}}}catch(e){}html=vQuestoes();break;
     case "simulados":html=vSimulados();break;
     case "sim":html=vSim();break;
     case "res":html=vRes(p);break;
