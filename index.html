@@ -1283,6 +1283,12 @@ function vQuestoes(){
 
 function qnavCenter(){const c=document.querySelector(".simmap .qnav button.cur");if(!c)return;const n=c.parentNode;if(n.scrollWidth<=n.clientWidth)return;const d=c.getBoundingClientRect().left-n.getBoundingClientRect().left;n.scrollLeft+=d-n.clientWidth/2+c.offsetWidth/2;}
 function qScroll(){requestAnimationFrame(()=>{const el=(window.innerWidth<=760&&document.querySelector(".simmap"))||document.getElementById("qtop");if(el){const tb=document.querySelector(".topbar");const off=(tb&&getComputedStyle(tb).display!=="none"?tb.offsetHeight:0)+10;window.scrollTo(0,Math.max(0,el.getBoundingClientRect().top+window.scrollY-off));}qnavCenter();});}
+function listFinish(L){const by={};AREAS.forEach(x=>by[x]={t:0,o:0});let ok=0;const ans={},flag={};
+  L.forEach(q=>{const r=S.ans[q.id];const ch=r&&r.ch!=null&&r.ch>=0?r.ch:null;ans[q.id]=ch;if(by[q.area])by[q.area].t++;const o=ch!=null&&isOk(q,ch);if(o){ok++;if(by[q.area])by[q.area].o++;}if(r&&r.chute)flag[q.id]=1;});
+  const qs=L.map(q=>q.id);const nome=qf.listName||qfLabel();const last=S.sims[S.sims.length-1];
+  if(last&&last.kind==="lista"&&last.nome===nome&&JSON.stringify(last.qs)===JSON.stringify(qs)){Object.assign(last,{ok,by,ans,flag});}
+  else S.sims.push({sid:"lista",kind:"lista",nome,dt:new Date().toLocaleDateString("pt-BR"),ok,total:qs.length,by,qs,ans,flag,secs:0});
+  save();location.hash="#res/"+(S.sims.length-1);window.scrollTo(0,0);}
 function listSig(L){return L.length+"|"+(L[0]&&L[0].id)+"|"+(L[L.length-1]&&L[L.length-1].id);}
 function listDone(L){const R=L.map(q=>S.ans[q.id]);const resp=R.filter(Boolean).length,ok=R.filter(r=>r&&r.ok&&!r.chute).length,err=L.filter(q=>{const r=S.ans[q.id];return r&&(!r.ok||r.chute);}).length,pct=resp?Math.round(ok/resp*100):0;
   return '<div class="card" style="padding:26px;text-align:center"><span class="ic-c xl" style="margin:0 auto">'+ic("check")+'</span><h2 style="margin-top:12px">Lista finalizada!</h2><p class="sub">Você respondeu <b>'+resp+' de '+L.length+'</b> questões'+(resp?' e acertou <b>'+ok+'</b> ('+pct+'%)':'')+'.'+(resp<L.length?' '+(L.length-resp)+' ficaram sem resposta.':'')+'</p>'+
@@ -1322,7 +1328,7 @@ function vRes(i){
   const r=S.sims[+i];if(!r)return '<div class="empty">Resultado não encontrado.</div>';
   const pct=Math.round(r.ok/r.total*100);const items=AREAS.filter(a=>r.by[a]&&r.by[a].t).map(a=>({label:a,short:a.split(" ")[0].replace("Ginecologia","GO").replace("Medicina","Preventiva"),value:Math.round(r.by[a].o/r.by[a].t*100),color:AREA_COLOR[a]}));
   const pos=Math.max(1,Math.round(320*(1-pct/100*0.95)));
-  return '<a href="#simulados" class="sub">← Simulados</a><div class="head" style="margin-top:8px"><div><h1>Resultado: '+esc(r.nome)+'</h1><p class="sub">'+r.dt+' · '+Math.round(r.secs/60)+' min</p></div></div>'+
+  return (r.kind==="lista"?'<a href="#questoes" class="sub">← Questões</a>':'<a href="#simulados" class="sub">← Simulados</a>')+'<div class="head" style="margin-top:8px"><div><h1>Resultado: '+esc(r.nome)+'</h1><p class="sub">'+r.dt+(r.secs?' · '+Math.round(r.secs/60)+' min':'')+'</p></div></div>'+
   '<div class="grid g3" style="margin-bottom:16px"><div class="card" style="display:flex;gap:16px;align-items:center">'+donut(pct)+'<div><h2>'+r.ok+' de '+r.total+'</h2><p class="sub">acertos</p></div></div>'+
   (()=>{const e=espOf()||"Clínica Médica";const bs=[...new Set(r.qs.map(id=>(qById(id)||{}).banca).filter(Boolean))];let refs=[];
      if(bs.length===1){const x=refCorte(bs[0],e);if(x)refs=[x];}else{refs=((S.user&&S.user.bancas)||[]).map(b=>refCorte(b,e)).filter(x=>x&&x.pct!=null);}
@@ -1896,7 +1902,7 @@ document.addEventListener("click",e=>{
   if(a==="au-reset"){const em=$("#au-email").value.trim();if(!em){auth.msg="Digite seu e-mail.";render();return;}auth.busy=true;render();
     sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname+"#perfil"}).then(()=>{auth.busy=false;auth.msg="Link enviado! Confira seu e-mail.";render();});return;}
   if(a==="logout"){(sb?sb.auth.signOut():Promise.resolve()).finally(()=>{sbUser=null;S=blank();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}location.hash="#home";render();});return;}
-  if(a==="q-next"||a==="q-prev"){const FL=filteredQ(),n=FL.length;if(a==="q-next"&&qf.idx>=n-1){qf.done=listSig(FL);render();const dc=document.querySelector("[data-act=ql-restart]");if(dc)dc.closest(".card").scrollIntoView({block:"center"});return;}qf.done=null;qf.idx=Math.max(0,Math.min(n-1,qf.idx+(a==="q-next"?1:-1)));qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};save();render();qScroll();return;}
+  if(a==="q-next"||a==="q-prev"){const FL=filteredQ(),n=FL.length;if(a==="q-next"&&qf.idx>=n-1){qf.done=listSig(FL);listFinish(FL);return;}qf.done=null;qf.idx=Math.max(0,Math.min(n-1,qf.idx+(a==="q-next"?1:-1)));qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};save();render();qScroll();return;}
   if(a==="ql-err"){const L=filteredQ().filter(q=>{const r=S.ans[q.id];return r&&(!r.ok||r.chute);}).map(q=>q.id);qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:qf.foco,idx:0,list:L,listName:"Erradas da lista"};qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};render();window.scrollTo(0,0);return;}
   if(a==="ql-restart"){qf.done=null;qf.idx=0;qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};render();window.scrollTo(0,0);return;}
   if(a==="ql-new"){qf={area:"",tema:"",status:"",banca:"",ano:"",dif:"",foco:qf.foco,idx:0};qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};render();window.scrollTo(0,0);return;}
