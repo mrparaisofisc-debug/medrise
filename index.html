@@ -672,10 +672,19 @@ async function sbInit(){try{if(!window.supabase)await loadJS("https://cdn.jsdeli
   if(sbUser&&!S.user){await finishPending();if(S.user)location.hash="#inicio";}
   sb.auth.onAuthStateChange((ev,ses)=>{const was=sbUser&&sbUser.id;sbUser=ses?ses.user:null;if(sbUser&&sbUser.id!==was)checkAcc();if(ev==="PASSWORD_RECOVERY"){auth.recovery=true;location.hash="#nova-senha";render();}});
 }catch(e){sb=null;}sbReady=true;render();}
+function mergeState(L,R){if(!R||!R.user)return L;if(!L||!L.user)return Object.assign(blank(),R);
+  const newer=(L._ts||0)>=(R._ts||0)?L:R,older=newer===L?R:L;const M=Object.assign(blank(),older,newer);
+  M.ans=Object.assign({},older.ans||{},newer.ans||{});for(const k in (older.ans||{})){const a=older.ans[k],b=(newer.ans||{})[k];if(b&&a&&(a.t||0)>(b.t||0))M.ans[k]=a;}
+  const sk=x=>(x.sid||x.nome||"")+"|"+(x.dt||x.date||"")+"|"+(x.total||"")+"|"+(x.secs||"")+"|"+(x.ok||"");const seen={};M.sims=[];[...(older.sims||[]),...(newer.sims||[])].forEach(x=>{const k=sk(x);if(!seen[k]){seen[k]=1;M.sims.push(x);}});
+  M.saved=[...new Set([...(older.saved||[]),...(newer.saved||[])])];
+  M.bibseen={};[older.bibseen||{},newer.bibseen||{}].forEach(o=>{for(const d in o){M.bibseen[d]=Object.assign(M.bibseen[d]||{},o[d]);}});
+  M.study=Object.assign({},older.study||{});for(const k in (newer.study||{}))M.study[k]=Math.max(M.study[k]||0,newer.study[k]);
+  if(older.pl&&older.pl.days&&M.pl){M.pl=Object.assign({},M.pl);M.pl.days=Object.assign({},older.pl.days,(newer.pl&&newer.pl.days)||{});for(const k in older.pl.days){const o=older.pl.days[k],n=M.pl.days[k];if(o&&o.ids&&n&&!n.ids)M.pl.days[k]=Object.assign({},n,{ids:o.ids});}}
+  M._ts=Math.max(L._ts||0,R._ts||0);return M;}
 async function pullState(){if(!sb||!sbUser)return;pulling=true;try{const {data}=await sb.from("user_state").select("state").eq("user_id",sbUser.id).maybeSingle();
-  if(data&&data.state&&data.state.user){if(S.user&&(S._ts||0)>(data.state._ts||0)){pulling=false;await pushState();}else{S=Object.assign(blank(),data.state);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}try{if(S.qf)Object.assign(qf,S.qf);}catch(e){}run=null;restoreRun();}}
+  if(data&&data.state&&data.state.user){const localNewer=S.user&&(S._ts||0)>(data.state._ts||0);S=mergeState(S,data.state);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}if(!localNewer){try{if(S.qf)Object.assign(qf,S.qf);}catch(e){}run=null;restoreRun();}pulling=false;await pushState();}
   else if(S.user){await pushState();}}catch(e){}pulling=false;}
-async function pushState(){if(!sb||!sbUser||pulling)return;try{await sb.from("user_state").upsert({user_id:sbUser.id,state:S,updated_at:new Date().toISOString()});
+async function pushState(){if(!sb||!sbUser||pulling)return;try{try{const {data}=await sb.from("user_state").select("state").eq("user_id",sbUser.id).maybeSingle();if(data&&data.state&&data.state.user){const m=mergeState(S,data.state);const ra=Object.keys(data.state.ans||{}).filter(k=>!(S.ans||{})[k]).length;if(ra){S.ans=m.ans;}S.sims=m.sims;S.saved=m.saved;S.bibseen=m.bibseen;S.study=m.study;if(m.pl)S.pl=Object.assign(S.pl||{},{days:m.pl.days});try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}}catch(e){}await sb.from("user_state").upsert({user_id:sbUser.id,state:S,updated_at:new Date().toISOString()});
   if(S.user)await sb.from("profiles").update({nome:S.user.nome,tipo:S.user.tipo,esp:S.user.esp,bancas:S.user.bancas,data_prova:S.user.data||null,horas:S.user.horas,fase:S.user.fase}).eq("id",sbUser.id);}catch(e){}}
 function schedulePush(){if(!sbUser)return;clearTimeout(syncT);syncT=setTimeout(pushState,1500);}
 function flushPush(){if(!sbUser||!syncT)return;clearTimeout(syncT);syncT=null;pushState();}
