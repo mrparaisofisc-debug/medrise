@@ -480,7 +480,26 @@ fbq('init','4139937162982441');fbq('track','PageView');
 </div>
 <div class="toast" id="toast"></div>
 <script>(function(){const P={};function pk(n){return n.split('-')[0];}document.addEventListener('error',function(e){const t=e.target;if(!t||t.tagName!=='IMG')return;const src=t.getAttribute('src')||'';const m=src.match(/img\/q\/([^?#]+)$/);if(!m||t.dataset.pk)return;t.dataset.pk='1';const f=m[1],k=pk(f);(P[k]=P[k]||fetch('img/pack/'+k+'.json').then(r=>r.ok?r.json():{}).catch(()=>({})) ).then(d=>{if(d[f]){t.src=d[f];document.querySelectorAll('[data-src="'+src+'"]').forEach(z=>z.dataset.src=d[f]);}});},true);})();</script>
-<!--QD--><script src="qd/q0.js?v=1eae058fa4"></script><script src="qd/q1.js?v=874ec83590"></script><script src="qd/q2.js?v=468fc85d53"></script><script src="qd/q3.js?v=aeffc3df2a"></script><script src="qd/q4.js?v=c4a68fb332"></script><script src="qd/q5.js?v=8cc115817b"></script><script src="qd/q6.js?v=672b51afaf"></script><!--/QD--><script src="tags.js?v=202611272004"></script><script>
+<template id="mr-qd"><!--QD--><script src="qd/q0.js?v=1eae058fa4"></script><script src="qd/q1.js?v=874ec83590"></script><script src="qd/q2.js?v=468fc85d53"></script><script src="qd/q3.js?v=aeffc3df2a"></script><script src="qd/q4.js?v=c4a68fb332"></script><script src="qd/q5.js?v=8cc115817b"></script><script src="qd/q6.js?v=672b51afaf"></script><!--/QD--><script src="tags.js?v=202611272004"></script></template>
+<script>
+/* MedRise boot: questões (≈25 MB) só carregam pra quem já tem conta. Visitante do anúncio vê a landing na hora. */
+(function(){
+  var ok=false;try{var st=JSON.parse(localStorage.getItem("medrise_v1")||"null");ok=!!(st&&st.user);}catch(e){}
+  function runApp(){var s=document.createElement("script");s.textContent=document.getElementById("mr-app").textContent;document.body.appendChild(s);}
+  function loadQD(done){
+    if(window.__MR_QD_OK){done();return;}
+    var srcs=[].map.call(document.getElementById("mr-qd").content.querySelectorAll("script[src]"),function(x){return x.getAttribute("src");});
+    var left=srcs.length;if(!left){window.__MR_QD_OK=true;done();return;}
+    srcs.forEach(function(u){var s=document.createElement("script");s.src=u;s.async=false;s.onload=s.onerror=function(){if(--left===0){window.__MR_QD_OK=true;done();}};document.head.appendChild(s);});
+  }
+  function loading(){var r=document.getElementById("root");if(r)r.innerHTML='<div style="min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:inherit;color:#5b6b73"><div style="width:38px;height:38px;border:3px solid #d9ecea;border-top-color:#0f9b8e;border-radius:50%;animation:mrspin .8s linear infinite"></div><div>Carregando suas questões…</div><style>@keyframes mrspin{to{transform:rotate(360deg)}}</style></div>';}
+  /* chamado pelo app quando um usuário sem as questões entra na área logada (ex.: logo após cadastro/login) */
+  window.__mrNeedQD=function(){if(window.__MR_QD_OK||window.__MR_QD_BUSY)return;window.__MR_QD_BUSY=true;loading();loadQD(function(){location.reload();});};
+  function start(){if(ok){loading();loadQD(runApp);}else{runApp();}}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+})();
+</script>
+<script type="text/plain" id="mr-app">
 (function(){
 "use strict";
 /* ================= ICONS ================= */
@@ -1985,6 +2004,7 @@ function render(){
   if(r==="home"||(!S.user&&r!=="cadastro")){root.innerHTML=vLanding();lpReveal();return;}
   if(!S.user){root.innerHTML=vOnboard();return;}
   if(PAYWALL&&sbUser&&acc.ok===false&&r!=="perfil"){root.innerHTML=vSemAcesso();return;}
+  if(!window.__MR_QD_OK&&window.__mrNeedQD){window.__mrNeedQD();return;}
   try{cxInit();}catch(e){}let html;
   switch(r){
     case "especialidade":html=vEspecialidade();break;
