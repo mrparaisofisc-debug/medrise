@@ -1296,7 +1296,7 @@ function cxActive(){return Object.entries(S.cx||{}).filter(([,c])=>c.st!=="dom")
 /* questão-irmã: outra questão que cobra o mesmo conceito, com outro caso */
 function irma(k){const c=S.cx[k];const src=c?c.src:[];const srcG=new Set(src.map(id=>qGroup(qById(id))).filter(Boolean));const L=(kIndex()[k]||[]).filter(id=>!src.includes(id));const ok=L.filter(id=>!srcG.has(qGroup(qById(id))));
   const fresh=ok.filter(id=>!S.ans[id]);const pool=fresh.length?fresh:ok.filter(id=>S.ans[id]&&S.ans[id].ok);if(pool.length)return {id:pool[(c?c.err||0:0)%pool.length],irma:true};return {id:src[src.length-1],irma:false};}
-const rvQuota=()=>{const P=planToday();return P?P.rev:15;};
+const rvQuota=()=>{const P=planToday();return P?P.rvTotal:15;};
 let rv={k:null,id:null,sel:null,show:false,guess:false,flip:false};
 function rvLogInc(ok){const d=dayKey();S.rvLog[d]=S.rvLog[d]||{n:0,ok:0};S.rvLog[d].n++;if(ok)S.rvLog[d].ok++;}
 function rvAnswer(){const q=qById(rv.id);const k=rv.k;const c=S.cx[k];if(!q||!c||rv.sel==null)return;const ok=isOk(q,rv.sel)&&!rv.guess;
@@ -1345,13 +1345,14 @@ function planToday(){if(!S.user)return null;plInit();const u=S.user;const pd=pro
   const min=Math.round((u.horas||20)*60/6);const base=Math.max(5,Math.round(min/QMIN));
   const today=dayKey();const past=Object.entries(S.pl.days).filter(([k])=>k<today).sort().slice(-14);let back=0;past.forEach(([k,v])=>{back+=Math.max(0,(v.t||0)-doneOn(k));});
   const remDays=d!=null&&d>0?Math.max(1,Math.round(d*6/7)):30;const extra=Math.min(Math.round(base*0.5),Math.ceil(back/Math.min(remDays,14)));
-  const total=base+extra;const revShare=F.k==="cob"?0.25:F.k==="cons"?0.4:0.5;const due=cxDue().length;const rev=Math.min(due,Math.round(total*revShare));const nova=total-rev;
+  const total=base+extra;const revShare=F.k==="cob"?0.25:F.k==="cons"?0.4:0.5;const due=cxDue().length;const rev0=Math.min(due,Math.round(total*revShare));const nova=total-rev0;
   if(!S.pl.days[today]||S.pl.days[today].t!==total){const old=S.pl.days[today];S.pl.days[today]=Object.assign({},old||{},{t:total});}
+  const rvDn=((S.rvLog||{})[today]||{}).n||0;const rvTotal=S.pl.days[today].rv=Math.max(S.pl.days[today].rv||0,Math.min(Math.round(total*revShare),rvDn+due));const rvDone=Math.min(rvTotal,rvDn);const rev=Math.max(0,Math.min(due,rvTotal-rvDone));
   const W=tPeso();const TS=temaStats();const now=Date.now();
   const sc=Object.entries(W).map(([t,w])=>{const st=TS[t];const acc=st&&st.n?st.ok/st.n:null;let s=w*100;if(F.k==="cob")s*=st&&st.n?0.6:1.6;else s*=1+(acc==null?0.6:(1-acc)*1.5);if(F.k==="final")s*=1+w*20;if(st&&now-st.last<2*dayMs)s*=0.35;return [+t,s];}).sort((a,b)=>b[1]-a[1]);
   const nT=nova>=24?3:nova>=10?2:1;const temas=sc.slice(0,nT).map(([t])=>t);const per=temas.length?Math.ceil(nova/temas.length):0;
   const simDay=(F.k==="cons"&&new Date().getDay()===6)||(F.k==="final"&&[3,6].includes(new Date().getDay()));
-  return {d,F,min,total,base,extra,back,rev,due,nova,temas,per,done:doneOn(today),simDay};}
+  return {d,F,min,total,base,extra,back,rev,rvTotal,rvDone,due,nova,temas,per,done:doneOn(today),simDay};}
 function planTouch(){try{plInit();const t=dayKey();if(!S.pl.days[t])planToday();}catch(e){}}
 function treinoIds(P){const u=S.user||{};const bs=(u.bancas||[]).map(bancaQ);const out=[];
   P.temas.forEach(t=>{let L=Q.filter(q=>!q.dup&&q.tipo!=="aberta"&&!q.anul&&!q.desat&&!S.ans[q.id]&&rmOk(q)&&(!q.ined||q.esp===espOf())&&(qTag(q)||{}).t===t);const mine=L.filter(q=>bs.includes(q.banca));L=mine.length>=P.per?mine:mine.concat(L.filter(q=>!bs.includes(q.banca)));
@@ -1370,8 +1371,8 @@ function planCard(full){const P=planToday();if(!P)return "";const pct=Math.min(1
    (!u.data?'<div class="note" style="margin-bottom:10px">Informe a data da sua prova no <a href="#perfil">perfil</a> pra o plano se ajustar até o dia dela.</div>':'')+
    (P.extra?'<div class="note" style="margin-bottom:10px;background:#FFF6E5">Ficaram '+P.back+' questões pra trás nos últimos dias. Elas foram redistribuídas: +'+P.extra+' hoje e o resto nos próximos dias.</div>':'')+
    '<div class="plan-items">'+
-   '<div class="plan-it"><span class="ic-c">'+ic("x")+'</span><div style="flex:1"><b>Revisão do caderno de erros</b><br><span class="sub">'+(P.rev?P.rev+' conceito'+(P.rev>1?'s':'')+' pra revisar'+(P.due>P.rev?' · '+(P.due-P.rev)+' ficam pra amanhã':''):'Nada pra revisar hoje')+'</span></div>'+(P.rev?'<a class="btn sm" href="#erros/hoje">Revisar</a>':'')+'</div>'+
-   '<div class="plan-it"><span class="ic-c">'+ic("quiz")+'</span><div style="flex:1"><b>Questões novas: '+P.nova+'</b><br><span class="sub">'+(P.temas.length?P.temas.map(t=>esc(TG.T[t][0])).join(" · "):"Temas mais cobrados")+'</span><br><span class="sub" style="font-size:12px">Escolhidos pelo peso de cada tema '+((u.bancas||[]).length?'em '+esc(u.bancas.join(", ")):'nas provas')+' e pelo seu desempenho. Sem questões repetidas.</span></div><button class="btn sm" data-act="plan-go">'+(treinoFeito()?'Fazer mais':'Começar')+'</button></div>'+
+   (P.rvTotal&&!P.rev?'<div class="plan-it plan-done"><span class="ic-c" style="background:#16A34A;color:#fff">'+ic("check")+'</span><div style="flex:1"><b>Revisão do caderno de erros ✓</b><br><span class="sub" style="color:#16A34A">Feita! '+P.rvDone+' conceito'+(P.rvDone>1?'s':'')+' revisado'+(P.rvDone>1?'s':'')+' hoje'+(P.due?' · '+P.due+' fica'+(P.due>1?'m':'')+' pra amanhã':'')+'</span></div><a class="btn ghost sm" href="#erros/hoje">Ver</a></div>':'<div class="plan-it"><span class="ic-c">'+ic("x")+'</span><div style="flex:1"><b>Revisão do caderno de erros</b><br><span class="sub">'+(P.rev?(P.rvDone?P.rvDone+' de '+P.rvTotal+' feitos · ':'')+P.rev+' conceito'+(P.rev>1?'s':'')+' pra revisar'+(P.due>P.rev?' · '+(P.due-P.rev)+' ficam pra amanhã':''):'Nada pra revisar hoje')+'</span></div>'+(P.rev?'<a class="btn sm" href="#erros/hoje">Revisar</a>':'')+'</div>')+
+   (treinoFeito()?'<div class="plan-it plan-done"><span class="ic-c" style="background:#16A34A;color:#fff">'+ic("check")+'</span>':'<div class="plan-it"><span class="ic-c">'+ic("quiz")+'</span>')+'<div style="flex:1"><b>Questões novas: '+P.nova+(treinoFeito()?' ✓':'')+'</b>'+(treinoFeito()?'<br><span class="sub" style="color:#16A34A">Treino de hoje feito!</span>':'')+'<br><span class="sub">'+(P.temas.length?P.temas.map(t=>esc(TG.T[t][0])).join(" · "):"Temas mais cobrados")+'</span><br><span class="sub" style="font-size:12px">Escolhidos pelo peso de cada tema '+((u.bancas||[]).length?'em '+esc(u.bancas.join(", ")):'nas provas')+' e pelo seu desempenho. Sem questões repetidas.</span></div><button class="btn sm" data-act="plan-go">'+(treinoFeito()?'Fazer mais':'Começar')+'</button></div>'+
    (P.simDay?'<div class="plan-it"><span class="ic-c">'+ic("timer")+'</span><div style="flex:1"><b>Dia de simulado</b><br><span class="sub">'+(P.F.k==="final"?"Na reta final, 2 simulados por semana.":"Na consolidação, 1 simulado por semana.")+'</span></div><a class="btn sm ghost" href="#simulados">Simulados</a></div>':'')+
    '</div>'+(full?'':'<a class="sub" href="#cronograma" style="font-size:13px;display:inline-block;margin-top:10px">Ver o plano completo até a prova →</a>')+'</div>';}
 function vPlano(){const P=planToday();const u=S.user;const d=P.d;
