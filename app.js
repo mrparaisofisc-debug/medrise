@@ -279,7 +279,12 @@ function mergeState(L,R){if(!R||!R.user)return L;if(!L||!L.user)return Object.as
   M._ts=Math.max(L._ts||0,R._ts||0);return M;}
 async function pullState(){if(!sb||!sbUser)return;pulling=true;try{const {data}=await sb.from("user_state").select("state").eq("user_id",sbUser.id).maybeSingle();
   if(data&&data.state&&data.state.user){const localNewer=S.user&&(S._ts||0)>(data.state._ts||0);S=mergeState(S,data.state);try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}try{await syStart();}catch(e){}if(!localNewer){try{if(S.qf)Object.assign(qf,S.qf);if(qf.listName==="Treino do dia"){const D=(S.pl&&S.pl.days||{})[dayKey()];if(D&&D.pos!=null&&qf.list&&D.pos<qf.list.length)qf.idx=+D.pos;}}catch(e){}run=null;restoreRun();}pulling=false;await pushState();}
-  else if(S.user){try{await syStart();}catch(e){}await pushState();}}catch(e){}pulling=false;}
+  else if(S.user){try{await syStart();}catch(e){}await pushState();}}catch(e){}pulling=false;try{await restoreAns();}catch(e){}}
+/* Respostas gravadas uma a uma na tabela answers: se alguma sumiu do estado (outro aparelho, falha de sync), volta daqui */
+async function restoreAns(){if(!sb||!sbUser||!S||!S.user)return 0;let n=0;try{S.ans=S.ans||{};S.sent=S.sent||{};
+  for(let from=0;;from+=1000){const {data,error}=await sb.from("answers").select("qid,choice,ok,created_at").eq("user_id",sbUser.id).order("created_at",{ascending:true}).range(from,from+999);if(error)break;
+    (data||[]).forEach(r=>{S.sent[r.qid]=1;if(!S.ans[r.qid]){S.ans[r.qid]={ok:!!r.ok,ch:r.choice,ts:Date.parse(r.created_at)||Date.now()};n++;}});if(!data||data.length<1000)break;}
+  if(n){save();try{const rr=route()[0];if(rr!=="questoes"&&rr!=="sim")render();}catch(e){}}}catch(e){}return n;}
 async function pushState(){if(!sb||!sbUser||pulling)return;try{try{const {data}=await sb.from("user_state").select("state").eq("user_id",sbUser.id).maybeSingle();if(data&&data.state&&data.state.user){const m=mergeState(S,data.state);const ra=Object.keys(data.state.ans||{}).filter(k=>!(S.ans||{})[k]).length;if(ra){S.ans=m.ans;}S.sims=m.sims;S.saved=m.saved;S.bibseen=m.bibseen;S.study=m.study;if(m.pl&&m.pl.days)tabMerge({user:S.user,pl:m.pl});try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}}catch(e){}await sb.from("user_state").upsert({user_id:sbUser.id,state:S,updated_at:new Date().toISOString()});
   if(S.user)await sb.from("profiles").update({nome:S.user.nome,tipo:S.user.tipo,esp:S.user.esp,bancas:S.user.bancas,data_prova:S.user.data||null,horas:S.user.horas,fase:S.user.fase}).eq("id",sbUser.id);}catch(e){}}
 function schedulePush(){if(!sbUser)return;clearTimeout(syncT);syncT=setTimeout(pushState,1500);}
@@ -305,10 +310,10 @@ function syFlat(){const F={};if(!S||!S.user)return F;
   SY_MISC.forEach(f=>{if(S[f]!==undefined&&S[f]!==null)F["misc|"+f]=S[f];});
   return F;}
 function syApply(it,full){const kind=it.kind,k=it.k,v=it.val,del=it.del;
-  if(SY_MAP.includes(kind)){if(!S[kind]||typeof S[kind]!=="object")S[kind]={};if(del)delete S[kind][k];else S[kind][k]=v;return true;}
+  if(SY_MAP.includes(kind)){if(!S[kind]||typeof S[kind]!=="object")S[kind]={};if(kind==="ans"){if(del||!v)return true;const b=S.ans[k];if(!b||(v.ts||0)>=(b.ts||0))S.ans[k]=v;return true;}if(del)delete S[kind][k];else S[kind][k]=v;return true;}
   if(SY_SET.includes(kind)){if(!Array.isArray(S[kind]))S[kind]=[];const i=S[kind].indexOf(k);if(del){if(i>=0)S[kind].splice(i,1);}else if(i<0)S[kind].push(k);return true;}
   if(SY_ARR.includes(kind)){if(!Array.isArray(S[kind]))S[kind]=[];const vk=del?k:syH(syC(v));const i=S[kind].findIndex(x=>{const h=syH(syC(x));return h===k||h===vk;});if(del){if(i>=0&&syH(syC(S[kind][i]))===k)S[kind].splice(i,1);}else if(i<0)S[kind].push(v);return true;}
-  if(kind==="day"){S.pl=S.pl||{start:dayKey(),days:{}};S.pl.days=S.pl.days||{};if(del)delete S.pl.days[k];else S.pl.days[k]=v;return true;}
+  if(kind==="day"){S.pl=S.pl||{start:dayKey(),days:{}};S.pl.days=S.pl.days||{};if(del||!v)return true;const m=S.pl.days[k];if(!m){S.pl.days[k]=v;return true;}const x=Object.assign({},m,v);if(!v.ids&&m.ids)x.ids=m.ids;if((m.pt||0)>(v.pt||0)){x.pos=m.pos;x.pt=m.pt;}S.pl.days[k]=x;return true;}
   if(kind==="misc"){if(k==="pl.start"){if(!del&&v){S.pl=S.pl||{days:{}};S.pl.start=v;}return true;}
     if(!SY_MISC.includes(k))return false;
     if(k==="user"&&(del||!v))return false;              /* o sync nunca apaga a conta */
@@ -322,7 +327,7 @@ function syDedupe(){SY_ARR.forEach(kind=>{if(!Array.isArray(S[kind]))return;cons
 function syQueue(){if(!sb||!sbUser||!S||!S.user)return;const st=syLoad();if(!st.init)return;
   syDedupe();const F=syFlat(),now=Date.now();let n=0;
   for(const key in F){const h=syH(syC(F[key]));if(st.h[key]!==h){st.h[key]=h;st.its[key]=now;st.pend[key]=Object.assign(syKK(key),{val:F[key],ts:now});n++;}}
-  for(const key in st.h){if(!(key in F)){delete st.h[key];st.its[key]=now;st.pend[key]=Object.assign(syKK(key),{val:null,ts:now,del:true});n++;}}
+  for(const key in st.h){if(!(key in F)){if(key.startsWith("ans|")||key.startsWith("day|"))continue;delete st.h[key];st.its[key]=now;st.pend[key]=Object.assign(syKK(key),{val:null,ts:now,del:true});n++;}}
   if(n){sySave(st);clearTimeout(SY.timer);SY.timer=setTimeout(()=>syFlush(false),400);}}
 async function syTok(){try{const {data}=await sb.auth.getSession();SY.tok=data&&data.session?data.session.access_token:"";}catch(e){}return SY.tok;}
 function syPost(items,tok,keep){const body=JSON.stringify({items});return fetch(SB_URL+"/rest/v1/rpc/save_items",{method:"POST",keepalive:!!keep&&body.length<60000,headers:{"apikey":SB_KEY,"Authorization":"Bearer "+tok,"Content-Type":"application/json"},body});}
@@ -474,7 +479,7 @@ try{if("serviceWorker" in navigator&&location.protocol==="https:"&&!/claude\.ai|
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window._bip=e;});
 const STUDY_R=["questoes","simulados","sim","dossie","erros","flashcards","salvos"];
 let stLastAct=Date.now(),stN=0;
-const dayKey=(d)=>{d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const dayKey=(d)=>{d=d||new Date(Date.now()-4*3600e3);/* o dia de estudo vira às 4h: quem estuda de madrugada continua no dia anterior */return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 const hms=s=>{s=Math.floor(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0");};
 const hm=s=>{s=Math.floor(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+"h"+String(m).padStart(2,"0"):m+"min";};
 const stToday=()=>(S.study||{})[dayKey()]||0;
@@ -1327,7 +1332,7 @@ function vCaderno(tab){cxInit();tab=tab||"hoje";const due=cxDue();const act=cxAc
    '<div class="seg tabs" style="margin-bottom:14px">'+tabs.map(([v,l])=>'<a class="'+(tab===v?"on":"")+'" href="#erros/'+v+'" style="text-decoration:none">'+l+'</a>').join("")+'</div>'+body;}
 /* ===== Motor de plano único: Seu plano de hoje (A1 + A4 + B6) ===== */
 function plInit(){if(!S.pl)S.pl={start:dayKey(),days:{}};return S.pl;}
-function doneOn(dk){let n=0;Object.values(S.ans).forEach(r=>{if(r.ts&&dayKey(new Date(r.ts))===dk&&!r.rv)n++;});return n+((S.rvLog||{})[dk]||{n:0}).n;}
+function doneOn(dk){let n=0;Object.values(S.ans).forEach(r=>{if(r.ts&&dayKey(new Date(r.ts-4*3600e3))===dk&&!r.rv)n++;});return n+((S.rvLog||{})[dk]||{n:0}).n;}
 function fase(d){if(d==null)return {k:"cob",n:"Cobertura",d:"Passar por todos os temas que a sua banca cobra"};if(d<=30)return {k:"final",n:"Reta final",d:"Revisar e simular, com foco no que mais cai"};if(d<=90)return {k:"cons",n:"Consolidação",d:"Reforçar os temas fracos e revisar o que errou"};return {k:"cob",n:"Cobertura",d:"Passar por todos os temas que a sua banca cobra"};}
 const rmOk=q=>{const u=S.user||{};if(!q.rmais)return true;if(u.tipo!=="R+")return false;const e=(u.esp||"").toLowerCase();return !e||[q.rmais].concat(q.also||[]).some(x=>String(x).toLowerCase().includes(e));};
 function temaPeso(){const u=S.user||{};const bs=(u.bancas||[]).map(bancaQ);const w={};let n=0;Q.forEach(q=>{if(q.dup||q.ined||!rmOk(q))return;if(bs.length&&!bs.includes(q.banca))return;const t=qTag(q);if(!t||t.t<0)return;w[t.t]=(w[t.t]||0)+1;n++;});if(!n){Q.forEach(q=>{const t=qTag(q);if(t&&t.t>=0){w[t.t]=(w[t.t]||0)+1;n++;}});}Object.keys(w).forEach(k=>w[k]/=n);return w;}
@@ -1619,7 +1624,7 @@ document.addEventListener("click",e=>{
   if(a==="au-reset"){const em=$("#au-email").value.trim();if(!em){auth.msg="Digite seu e-mail.";render();return;}auth.busy=true;render();
     sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname+"#perfil"}).then(()=>{auth.busy=false;auth.msg="Link enviado! Confira seu e-mail.";render();});return;}
   if(a==="logout"){(sb?sb.auth.signOut():Promise.resolve()).finally(()=>{sbUser=null;S=blank();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}location.hash="#home";render();});return;}
-  if(a==="q-next"||a==="q-prev"){const FL=filteredQ(),n=FL.length;if(a==="q-next"&&qf.idx>=n-1){const resp=FL.filter(q=>S.ans[q.id]).length,falta=n-resp;
+  if(a==="q-next"||a==="q-prev"){const FL=filteredQ(),n=FL.length;if(a==="q-next"&&qf.idx>=n-1){{const cq=FL[qf.idx];if(cq&&!S.ans[cq.id]&&cq.tipo!=="aberta"&&qview.sel!=null&&!qview.show){const ok=isOk(cq,qview.sel);S.ans[cq.id]={ok,ch:qview.sel,ts:Date.now()};if(ok&&qview.guess)S.ans[cq.id].chute=1;onAnswered(cq.id);save();}}const resp=FL.filter(q=>S.ans[q.id]).length,falta=n-resp;
     if(qf.list&&qf.list.length&&!resp){toast("Você ainda não respondeu nenhuma questão desta lista.");return;}
     if(qf.list&&qf.list.length&&falta>0){const fi=FL.findIndex(q=>!S.ans[q.id]);openModal('<h2 style="margin:0 0 6px">Finalizar a lista?</h2><p class="sub" style="margin:0 0 14px">Você respondeu <b>'+resp+' de '+n+'</b>. '+falta+' questão'+(falta>1?'ões ficam':' fica')+' sem resposta e não entra'+(falta>1?'m':'')+' na nota.</p><div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" id="lf-end">Finalizar assim mesmo</button><button class="btn" id="lf-back">Ir pra primeira sem resposta</button></div>');
       setTimeout(()=>{const e=document.getElementById("lf-end"),b=document.getElementById("lf-back");if(e)e.onclick=()=>{closeModal();qf.done=listSig(FL);listFinish(FL);};if(b)b.onclick=()=>{closeModal();qf.done=null;qf.idx=Math.max(0,fi);qview={txt:"",sel:null,show:false,tutor:false,cut:qview.cut,ai:null,aiBusy:false};save();render();qScroll();};},30);return;}
