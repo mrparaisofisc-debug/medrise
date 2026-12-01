@@ -20,6 +20,9 @@ def serve():
     return srv
 
 async def main():
+    # esvazia a landing antiga antes, senão o app reaproveita a versão pronta e nada muda
+    s0 = IDX.read_text(encoding="utf-8")
+    IDX.write_text(re.sub(r"<!--PRE-->.*?<!--/PRE-->", "<!--PRE--><!--/PRE-->", s0, count=1, flags=re.S), encoding="utf-8")
     srv = serve(); port = srv.server_address[1]
     async with async_playwright() as p:
         b = await p.chromium.launch()
