@@ -244,7 +244,9 @@ const KEY="medrise_v1";
 let S;
 function blank(){return {study:{},stA:{},stT:{},stPause:false,user:null,ans:{},saved:[],sims:[],hl:{},notes:[],cards:{},read:[],plan:{done:{}}};}
 function load(){try{const r=localStorage.getItem(KEY);S=r?Object.assign(blank(),JSON.parse(r)):blank();}catch(e){S=blank();}}
-function save(){try{if(run){S.run=Object.assign({},run,{left:Math.max(0,run.end-Date.now()),el:Math.max(0,(run._h||Date.now())-run.start)});delete S.run._h;}else S.run=null;}catch(e){}try{S.qf=qf;}catch(e){}S._ts=Date.now();try{tabMerge(JSON.parse(localStorage.getItem(KEY)||"null"));}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}try{schedulePush();}catch(e){}try{syQueue();}catch(e){}}
+function save(){try{if(run){S.run=Object.assign({},run,{left:Math.max(0,run.end-Date.now()),el:Math.max(0,(run._h||Date.now())-run.start)});delete S.run._h;}else S.run=null;}catch(e){}try{S.qf=qf;}catch(e){}S._ts=Date.now();let _cur=null;try{_cur=JSON.parse(localStorage.getItem(KEY)||"null");tabMerge(_cur);}catch(e){}
+  /* aba sem conta (ex.: página inicial aberta) nunca apaga a conta que foi aberta em outra aba */
+  if(!S.user&&_cur&&_cur.user)return;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}try{schedulePush();}catch(e){}try{syQueue();}catch(e){}}
 /* Várias abas abertas: nunca deixar uma aba velha apagar o que foi feito em outra */
 function tabMerge(O){if(!O||!O.user||!S||!S.user||O.user.nome!==S.user.nome)return false;let ch=false;
   S.ans=S.ans||{};for(const k in (O.ans||{})){const a=O.ans[k],b=S.ans[k];if(!b||(a.ts||0)>(b.ts||0)){S.ans[k]=a;ch=true;}}
@@ -1692,7 +1694,7 @@ document.addEventListener("click",e=>{
   if(a==="card"){const q=dueCards()[flash.i];S.cards[q.id]={due:Date.now()+(+v)*864e5};save();flash.flip=false;render();return;}
   if(a==="p-banca"){const u=S.user;u.bancas=u.bancas.includes(v)?u.bancas.filter(x=>x!==v):u.bancas.concat(v);save();render();return;}
   if(a==="p-save"){qf.foco="auto";qf.idx=0;const u=S.user;u.nome=$("#p-nome").value.trim()||u.nome;const sv=$("#p-esp").value;u.esp=sv==="Outra"?(($("#p-espx").value||"").trim()||u.esp):sv;u.tipo=PREQ(u.esp)?$("#p-tipo").value:"R1";u.data=$("#p-data").value;u.horas=+$("#p-horas").value||u.horas;save();toast("Perfil salvo");render();return;}
-  if(a==="reset"){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="Clique de novo pra confirmar";return;}S=blank();save();ob={step:0,nome:"",tipo:"R1",esp:"",bancas:[],data:"",horas:20,fase:"Internato"};location.hash="#home";render();return;}
+  if(a==="reset"){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="Clique de novo pra confirmar";return;}S=blank();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}save();ob={step:0,nome:"",tipo:"R1",esp:"",bancas:[],data:"",horas:20,fase:"Internato"};location.hash="#home";render();return;}
 });
 document.addEventListener("change",e=>{
   const t=e.target;
